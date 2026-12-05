@@ -1,7 +1,7 @@
 ## Interface: 11200
 ## Title: VanillaSmartLoot
 ## Notes: Selective loot and manual inventory cleanup
-## Version: 0.3.1
+## Version: 0.3.2
 ## SavedVariablesPerCharacter: VSLSettings
 VendorData.lua
 VanillaSmartLoot.lua

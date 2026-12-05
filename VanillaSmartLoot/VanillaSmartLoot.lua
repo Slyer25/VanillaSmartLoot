@@ -59,24 +59,34 @@ end
 local function grouped() return (GetNumPartyMembers and GetNumPartyMembers()>0) or (GetNumRaidMembers and GetNumRaidMembers()>0) end
 local function loot(apply,manual)
  if not settings then return end
- if settings.mode=="off" then if manual then say("Selective loot is off; choose Value or Cloth mode.") end; return end
- if not settings.allowgroup and grouped() then
-  if manual then say("Party/raid loot blocked. Enable Allow party / raid in /vsl.") end
-  return
- end
+ local verbose=manual or settings.debug
+ local function log(s) if verbose then say(s) end end
  local shift=IsShiftKeyDown and truth(IsShiftKeyDown())
- if not manual and ((settings.shift and not shift) or (not settings.shift and shift)) then return end
- for i=GetNumLootItems(),1,-1 do
+ local n=GetNumLootItems() or 0
+ local method=GetLootMethod and GetLootMethod() or "unknown"
+ log("Loot start: "..(manual and "manual" or "event").."; slots="..n.."; apply="..tostring(apply).."; shift="..tostring(shift).."; group="..tostring(grouped()).."; allow="..tostring(settings.allowgroup).."; method="..tostring(method))
+ if settings.mode=="off" then log("Selective loot is off; choose Value or Cloth mode."); return end
+ if not settings.allowgroup and grouped() then log("Party/raid loot blocked. Enable Allow party / raid in /vsl."); return end
+ if not manual and ((settings.shift and not shift) or (not settings.shift and shift)) then log("Blocked by Shift setting."); return end
+ local requested=0
+ for i=n,1,-1 do
   local icon,name,count,q,locked=GetLootSlotInfo(i)
-  if not truth(locked) then
-   if truth(LootSlotIsCoin(i)) then if apply then LootSlot(i) else say("Would loot coins") end
-   elseif truth(LootSlotIsItem(i)) then
-    local link=GetLootSlotLink(i); local keep,reason=decision(link,settings.mode)
-    if keep then if apply then LootSlot(i) else say("Would loot "..(link or name or "?").." ("..reason..")") end
-    else say("Skip "..(link or name or "?").." ("..reason..")") end
-   end
-  end
+  local coin,item=LootSlotIsCoin(i),LootSlotIsItem(i)
+  local link=not truth(coin) and GetLootSlotLink(i) or nil
+  log("Slot "..i..": "..(name or "<empty>").."; qty="..tostring(count).."; quality="..tostring(q).."; locked="..tostring(locked).."; coin="..tostring(coin).."; item="..tostring(item).."; id="..tostring(itemID(link)))
+  if truth(locked) then log("  SKIP: client reports locked")
+  elseif truth(coin) then
+   log("  KEEP: coins")
+   if apply then requested=requested+1; log("  Calling LootSlot("..i..")"); LootSlot(i) else say("Would loot coins") end
+  elseif truth(item) then
+   local keep,reason=decision(link,settings.mode)
+   if keep then
+    log("  KEEP: "..reason)
+    if apply then requested=requested+1; log("  Calling LootSlot("..i..")"); LootSlot(i) else say("Would loot "..(link or name or "?").." ("..reason..")") end
+   else say("Skip "..(link or name or "?").." ("..reason..")") end
+  else log("  SKIP: not classified as item or coin") end
  end
+ log("Loot end: "..requested.." call(s) requested; not proof of collection.")
 end
 local candidates={}; local page=1
 local function bagCandidate(bag,slot)
@@ -126,12 +136,13 @@ local function makeGUI()
   local b=CreateFrame("CheckButton","VSLCheck"..key,panel,"UICheckButtonTemplate"); b:SetWidth(24); b:SetHeight(24); b:SetPoint("TOPLEFT",panel,"TOPLEFT",x,y); label(s,x+25,y-6,"GameFontHighlightSmall")
   b:SetScript("OnClick",function() settings[key]=truth(b:GetChecked()) and true or false; scan() end); checks[key]=b
  end
- label("VanillaSmartLoot 0.3.1",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
+ label("VanillaSmartLoot 0.3.2",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
  label("SELECTIVE LOOT",22,-48); label("Mode",22,-75)
  local mode=button("",86,-69,140,function() if settings.mode=="off" then settings.mode="value" elseif settings.mode=="value" then settings.mode="cloth" else settings.mode="off" end; scan() end)
  check("allowgroup","Allow party / raid",22,-95)
  check("auto","Enable selective autoloot",244,-68); check("shift","Run only on Shift + loot (reversed client)",244,-95)
- label("Off = use client autoloot; cleanup remains available.",22,-124,"GameFontHighlightSmall")
+ check("debug","Debug loot",22,-120)
+ button("Loot filtered",244,-120,140,function() loot(true,true) end)
  label("VALUE FILTER / PROTECTIONS",22,-150)
  label("Min stack (silver)",22,-180,"GameFontHighlightSmall")
  local edit=CreateFrame("EditBox","VSLPriceInput",panel,"InputBoxTemplate"); edit:SetWidth(66); edit:SetHeight(22); edit:SetPoint("TOPLEFT",panel,"TOPLEFT",145,-173); edit:SetAutoFocus(false); edit:SetMaxLetters(9)
@@ -177,16 +188,18 @@ local function makeGUI()
  panel:SetScript("OnHide",function() pending=nil end); panel:Hide()
 end
 local function showGUI() if not panel then makeGUI() end; if panel:IsShown() then panel:Hide() else scan(); panel:Show() end end
-local f=CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("LOOT_OPENED"); f:RegisterEvent("BAG_UPDATE")
+local f=CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("LOOT_OPENED"); f:RegisterEvent("BAG_UPDATE"); f:RegisterEvent("LOOT_SLOT_CLEARED"); f:RegisterEvent("LOOT_CLOSED"); f:RegisterEvent("LOOT_BIND_CONFIRM")
 f:SetScript("OnEvent",function()
  if event=="PLAYER_LOGIN" then
   VSLSettings=VSLSettings or {}; settings=VSLSettings; settings.mode=settings.mode or "off"; settings.threshold=settings.threshold or 5000; settings.keep=settings.keep or {}
-  if settings.version~="0.3.0" and settings.version~="0.3.1" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
-  settings.version="0.3.1"
+  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
+  settings.version="0.3.2"
+  if settings.debug==nil then settings.debug=false end
   if settings.allowgroup==nil then settings.allowgroup=false end
   if settings.clothkeep==nil then settings.clothkeep=false end
   say("Loaded. /vsl opens settings.")
- elseif event=="LOOT_OPENED" and settings and settings.mode~="off" then loot(settings.auto,false)
+ elseif event=="LOOT_OPENED" and settings and (settings.mode~="off" or settings.debug) then loot(settings.auto,false)
+ elseif settings and settings.debug and (event=="LOOT_SLOT_CLEARED" or event=="LOOT_CLOSED" or event=="LOOT_BIND_CONFIRM") then say("Event "..event.."; slot="..tostring(arg1))
  elseif event=="BAG_UPDATE" and panel and panel:IsShown() then pending=nil; scan() end
 end)
 SLASH_VANILLASMARTLOOT1="/vsl"
@@ -195,7 +208,7 @@ SlashCmdList["VANILLASMARTLOOT"]=function(msg)
  local a,b,cmd,rest=string.find(msg or "","^%s*(%S+)%s*(.-)%s*$"); cmd=cmd and string.lower(cmd) or ""; rest=rest or ""
  if cmd=="" or cmd=="gui" then showGUI(); return
  elseif cmd=="cloth" or cmd=="value" or cmd=="off" then settings.mode=cmd
- elseif (cmd=="auto" or cmd=="clothkeep" or cmd=="green" or cmd=="blue" or cmd=="epic" or cmd=="shift" or cmd=="allowgroup") and (rest=="on" or rest=="off") then settings[cmd]=(rest=="on")
+ elseif (cmd=="auto" or cmd=="clothkeep" or cmd=="green" or cmd=="blue" or cmd=="epic" or cmd=="shift" or cmd=="allowgroup" or cmd=="debug") and (rest=="on" or rest=="off") then settings[cmd]=(rest=="on")
  elseif cmd=="valuation" and (rest=="raw" or rest=="yield" or rest=="density") then settings.valuation=rest
  elseif cmd=="bandages" and (rest=="on" or rest=="off") then settings.valuation=rest=="on" and "density" or "raw"
  elseif cmd=="clothvalues" then clothValues(); return
@@ -203,6 +216,7 @@ SlashCmdList["VANILLASMARTLOOT"]=function(msg)
  elseif cmd=="keep" or cmd=="unkeep" then local id=itemID(rest) or tonumber(rest); if id then if cmd=="keep" then settings.keep[id]=true else settings.keep[id]=nil end; say(cmd.." "..id) end
  elseif cmd=="preview" then scan(true); return
  elseif cmd=="loot" then loot(true,true); return
- else status(); say("/vsl [gui|off|value|cloth|auto on/off|shift on/off|allowgroup on/off|price N|valuation raw/yield/density|green on/off|preview|loot|keep ID|unkeep ID]"); return end
+ elseif cmd=="lootpreview" then loot(false,true); return
+ else status(); say("/vsl [gui|off|value|cloth|auto on/off|shift on/off|allowgroup on/off|debug on/off|price N|valuation raw/yield/density|green on/off|preview|loot|lootpreview|keep ID|unkeep ID]"); return end
  pending=nil; if panel and panel:IsShown() then scan() end; status()
 end

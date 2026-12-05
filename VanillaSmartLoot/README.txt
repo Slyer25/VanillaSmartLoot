@@ -1,4 +1,4 @@
-VanillaSmartLoot 0.3.1 - WoW Vanilla 1.12.1
+VanillaSmartLoot 0.3.2 - WoW Vanilla 1.12.1
 Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
 /vsl opens the configuration panel. Existing threshold, mode and whitelist are retained.
 On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
@@ -28,3 +28,8 @@ Commands: /vsl value|cloth|off, /vsl auto on/off, /vsl shift on/off, /vsl price 
 Database from LootFilterTurtle by Firnblut (GPL-3.0), provided by user; global renamed.
 https://github.com/Firnblut/LootFilterTurtle/blob/main/database.lua
 See LICENSE.txt. English item type strings assumed. Tested syntax and mocked APIs, not live client.
+
+0.3.2: Debug loot checkbox, /vsl debug on/off, /vsl lootpreview (read-only),
+Loot filtered button. Manual loot prints slot diagnostics even with debug off.
+Debug tracks loot events and calls; a call does not confirm actual collection.
+No automatic inventory deletion. Existing 0.3.1 settings retained.
