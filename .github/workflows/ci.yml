@@ -1,0 +1,20 @@
+name: Lua regression tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Syntax and simulated API tests
+        working-directory: VanillaSmartLoot
+        run: |
+          luac5.4 -p VanillaSmartLoot.lua
+          luac5.4 -p VendorData.lua
+          lua5.4 ../tests/regression.lua

@@ -1,0 +1,50 @@
+# Changelog
+
+Reconstructed from the original versioned ZIP files and development notes. Live test status is distinguished from mocked API tests.
+
+## v0.5.1 — development / in-game validation pending
+- Add manual actual-stack value filter without changing automatic maximum-stack valuation.
+- Scroll protections: rank IV only (default), all ranks, off. Optional lockbox protection, off by default.
+- Movable status indicator, saved GUI/indicator positions, improved opacity.
+- Regression suite recovered; Bags Full remains unvalidated in-game.
+
+## v0.5.0
+- Tabbed Cleanup, Filters, Lists, Advanced GUI; minimap icon and status indicator.
+- Graphical whitelist/blacklist; protections and whitelist override blacklist.
+- Independent deletion notifications and debug switches.
+- UI tested in-game; status overlap identified. Not every test was independently confirmed.
+
+## v0.4.3 — validated baseline (except noted limitations)
+- Configurable recipe protection, default on. Soulbound and recipe protections tested in Microbot.
+- Bags Full still untested; selective loot does not work on Microbot.
+
+## v0.4.2
+- Add configurable Soulbound protection based on bag-slot tooltip.
+
+## v0.4.1
+- Preserve cleanup queue during combat and resume outside combat; revalidate candidates and bag capacity.
+
+## v0.4.0
+- New Loot Only, Entire Inventory, Bags Full, dry run and Stop.
+- Confirmed Delete All, Keep button, item tooltip, rarity colors and session statistics.
+
+## v0.3.2
+- Add debug loot, manual loot button and loot preview.
+
+## v0.3.1
+- Optional party/raid loot handling.
+
+## v0.3.0
+- Add graphical configuration, manual inventory deletion, rarity protections and Density valuation.
+
+## v0.2.0
+- Bundle vendor database and evaluate cloth conversion to bandages.
+
+## v0.1.0
+- Initial selective loot and inventory preview prototype; vendor database stub.
+
+## Planned
+- Validate Bags Full in Microbot, including full inventory and protection handling.
+- Add optional food/bandage/profession tool protection, elixir protection (default on) and potion rank options.
+- Farming profiles and persistent statistics.
+- Do not depend on other addons' recipe-known status; that feature was explicitly excluded.

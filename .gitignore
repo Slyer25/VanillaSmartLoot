@@ -1,0 +1,8 @@
+*.zip
+*.bundle
+*.luac
+.DS_Store
+Thumbs.db
+WTF/
+SavedVariables/
+dist/

@@ -1,0 +1,41 @@
+# VanillaSmartLoot
+
+Smart inventory management for the original World of Warcraft Vanilla 1.12.1 client (Interface 11200). Developed and tested with the Microbot server's native autoloot.
+
+**Current development version:** v0.5.1. **Previously validated baseline:** v0.4.3. See [CHANGELOG](CHANGELOG.md) for historical snapshots and test status.
+
+## Installation
+
+Download the addon ZIP from [Releases](https://github.com/Slyer25/VanillaSmartLoot/releases), extract it and copy the `VanillaSmartLoot` folder into `World of Warcraft/Interface/AddOns/`. Alternatively, download the source and copy only the `VanillaSmartLoot` directory. Restart the client or run `/reload`, then use `/vsl` or the minimap button.
+
+## Features
+
+- Vendor value filter using maximum stack size and optional cloth-to-bandage valuation (Density, Yield or Raw).
+- Manual cleanup, New loot only, Entire inventory and experimental Bags full.
+- Optional manual actual-stack valuation for end-of-session cleanup.
+- Dry run for automatic cleanup, confirmed manual deletion, combat pause/resume and session statistics.
+- Configurable rarity, Soulbound, recipe, scroll and lockbox protections; whitelist and blacklist.
+- Tabbed GUI, minimap button, movable status indicator and separate diagnostics.
+
+## Safety and compatibility
+
+**Deletion is irreversible.** Start in Manual or Dry Run and review candidates. Auto dry run resets at login/reload and on mode changes; it does not prevent confirmed manual Delete or Delete All. Enabled protections and whitelist override blacklist. Unknown prices are protected, but the vendor database may differ from your server. Actual stack value is manual-only; automatic cleanup always uses potential maximum stack value.
+
+New Loot Only conservatively skips preexisting item IDs. English self-loot messages are required for new-loot identification. Bags Full is not yet validated in game and does not distinguish specialist bags. Selective loot is experimental and did not work on Microbot; use native autoloot with cleanup. No modification of the executable or automation of loot rolls is provided.
+
+See the [in-game documentation and commands](VanillaSmartLoot/README.txt).
+
+## Development
+
+The Git history reconstructs the original ZIP snapshots in version order; import commit dates are not original development dates. Source files live in `VanillaSmartLoot/`. The regression suite uses simulated game APIs and Lua 5.4; it does not replace tests on a real Lua 5.0 Vanilla client.
+
+```sh
+cd VanillaSmartLoot
+lua5.4 ../tests/regression.lua
+```
+
+GitHub Actions runs syntax checks and the regression suite on main. For releases, run the **Package releases** workflow manually, with `all` to publish historical tags or a specific version tag. New tags also trigger packaging when GitHub emits a tag push event. The ZIP contains the addon folder at its root. Historical versions are snapshots, not new compatibility guarantees.
+
+## License and credits
+
+GPL-3.0. See [LICENSE](LICENSE). `VendorData.lua` incorporates the database from [LootFilterTurtle](https://github.com/Firnblut/LootFilterTurtle/blob/main/database.lua) by Firnblut, distributed under GPL-3.0. The supplied database was modified for VanillaSmartLoot v0.2 by renaming its global table. Attribution and license are retained in the addon. Original upstream data provenance beyond the supplied source has not been independently audited. World of Warcraft is a trademark of Blizzard Entertainment; this is an unofficial addon.
