@@ -1,4 +1,4 @@
-VanillaSmartLoot 0.3.0 - WoW Vanilla 1.12.1
+VanillaSmartLoot 0.3.1 - WoW Vanilla 1.12.1
 Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
 /vsl opens the configuration panel. Existing threshold, mode and whitelist are retained.
 On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
@@ -7,7 +7,11 @@ and inventory cleanup. Cleanup is available even when loot mode is Off.
 The client may have native autoloot enabled. For reversed clients, use Shift+right-click
 and check Run only on Shift + loot. First test without VSL to verify the modifier.
 Normal click will still use the client's autoloot. This addon cannot disable EXE patches.
-The automatic loot filter is solo-only; other autoloot systems may bypass it.
+Party/raid loot is blocked by default. Enable Allow party / raid in the GUI or
+/vsl allowgroup on to permit both manual filtered loot and automatic selective loot.
+Normal group loot rules and roll dialogs still apply; this does not automate rolls.
+Upgrading from 0.3.0 preserves existing settings, including autoloot and Shift.
+Other autoloot systems may bypass the filter.
 Value = maximum stack vendor price. Density (default) includes the higher full stack
 value of normal/heavy bandages; Yield uses equal quantities of input cloth; Raw ignores crafting.
 Bandage valuation assumes recipes are learned and ignores crafting time and AH prices.
@@ -19,7 +23,7 @@ Old API cannot recognize every quest starter, useful reagent, custom item, or so
 Use caution; whitelist valuable or useful items. Vendor data may differ from your server.
 Commands: /vsl value|cloth|off, /vsl auto on/off, /vsl shift on/off, /vsl price 50,
 /vsl valuation raw|yield|density, /vsl bandages on/off, /vsl clothkeep on/off,
-/vsl green on/off, /vsl blue on/off, /vsl epic on/off, /vsl clothvalues,
+/vsl allowgroup on/off, /vsl green on/off, /vsl blue on/off, /vsl epic on/off, /vsl clothvalues,
 /vsl preview, /vsl loot, /vsl keep ID or link, /vsl unkeep ID or link.
 Database from LootFilterTurtle by Firnblut (GPL-3.0), provided by user; global renamed.
 https://github.com/Firnblut/LootFilterTurtle/blob/main/database.lua
