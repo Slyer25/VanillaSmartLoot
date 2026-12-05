@@ -1,30 +1,26 @@
-VanillaSmartLoot 0.2.0 - experimental, original WoW 1.12.1
-Extract the VanillaSmartLoot folder into Interface/AddOns, replacing v0.1 files.
-Disable other autoloot addons and do not hold the native autoloot modifier.
-Solo only. Default mode off; auto off. On upgrade, auto is reset to off.
-No inventory deletion, vendor selling or automatic bandage crafting.
-/vsl cloth : raw cloth, green+, money, quest/key/recipe/container and unknown items.
-/vsl value : filter by potential max stack vendor value. Green+, protected types,
-             whitelist and unknown items/prices remain protected.
-/vsl price 50 : threshold in silver; 50 is the initial default.
-/vsl bandages on/off : include normal/heavy bandage conversion (default on).
-/vsl clothkeep on/off : always keep raw cloth in value mode (default off).
-/vsl clothvalues : show raw and effective values of the six standard cloth types.
-/vsl preview : inventory candidates under the value rule; no changes.
-/vsl auto on : apply active rule when a loot window opens (solo only).
-/vsl auto off : report loot decisions only.
-/vsl loot : apply rule to current loot window manually.
-/vsl off : turn off filtering.
-/vsl keep 1234 : protect item ID (or shift-click link).
-/vsl unkeep 1234 : remove custom protection.
-Bandage valuation assumes recipes are learned; it ignores crafting time and AH prices.
-Uses equal input cloth quantities: one cloth per normal bandage, two per heavy.
-If the client supplies a valid max stack size it takes precedence over the database.
-The bundled database comes from LootFilterTurtle by Firnblut (GPL-3.0), as provided
-by the user. Only the global name was changed. Source:
+VanillaSmartLoot 0.3.0 - WoW Vanilla 1.12.1
+Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
+/vsl opens the configuration panel. Existing threshold, mode and whitelist are retained.
+On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
+In Cloth mode green+ is always selected by design; quality toggles apply to value mode
+and inventory cleanup. Cleanup is available even when loot mode is Off.
+The client may have native autoloot enabled. For reversed clients, use Shift+right-click
+and check Run only on Shift + loot. First test without VSL to verify the modifier.
+Normal click will still use the client's autoloot. This addon cannot disable EXE patches.
+The automatic loot filter is solo-only; other autoloot systems may bypass it.
+Value = maximum stack vendor price. Density (default) includes the higher full stack
+value of normal/heavy bandages; Yield uses equal quantities of input cloth; Raw ignores crafting.
+Bandage valuation assumes recipes are learned and ignores crafting time and AH prices.
+Scan bags lists below-threshold stacks, lowest potential first; Raw now = immediate vendor price.
+Delete requires two clicks on the same row; item and count are rechecked, and occupied cursor blocks deletion.
+Any client delete confirmation must be handled manually. No automatic inventory deletion or selling.
+Always protect quest/key/recipe/container types, hearthstone, unknown/zero vendor values and whitelist.
+Old API cannot recognize every quest starter, useful reagent, custom item, or soulbound item.
+Use caution; whitelist valuable or useful items. Vendor data may differ from your server.
+Commands: /vsl value|cloth|off, /vsl auto on/off, /vsl shift on/off, /vsl price 50,
+/vsl valuation raw|yield|density, /vsl bandages on/off, /vsl clothkeep on/off,
+/vsl green on/off, /vsl blue on/off, /vsl epic on/off, /vsl clothvalues,
+/vsl preview, /vsl loot, /vsl keep ID or link, /vsl unkeep ID or link.
+Database from LootFilterTurtle by Firnblut (GPL-3.0), provided by user; global renamed.
 https://github.com/Firnblut/LootFilterTurtle/blob/main/database.lua
-See LICENSE.txt. Server-specific prices and item coverage may differ.
-Test in dry run first and check realm addon rules. No live client test was possible.
-English item type strings are assumed; standard raw cloth IDs work across locales.
-Some quest starters can be ordinary items in old API; manually whitelist if necessary.
-Skipped items remain on the corpse; the loot window is not automatically closed.
+See LICENSE.txt. English item type strings assumed. Tested syntax and mocked APIs, not live client.
