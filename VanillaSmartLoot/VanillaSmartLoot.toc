@@ -1,0 +1,7 @@
+## Interface: 11200
+## Title: VanillaSmartLoot
+## Notes: Selective solo loot and vendor stack value preview
+## Version: 0.1.0
+## SavedVariablesPerCharacter: VSLSettings
+VendorData.lua
+VanillaSmartLoot.lua
