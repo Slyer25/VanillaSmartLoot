@@ -1,5 +1,5 @@
 local settings, panel, refresh, scan, pending
-local bulkPending, queue, inflight, session, due
+local bulkPending, queue, inflight, session, due, lootOpen
 local stats={stacks=0,items=0,copper=0}; local cleanupModes={manual="Manual",new="New loot only",full="Bags full",all="Entire inventory"}
 local clothList={{2589,"Linen Cloth"},{2592,"Wool Cloth"},{4306,"Silk Cloth"},{4338,"Mageweave Cloth"},{14047,"Runecloth"},{14256,"Felcloth"}}
 local cloth={}
@@ -120,11 +120,12 @@ local function inventory()
  end end
  return counts,free
 end
+local function inCombat() return UnitAffectingCombat and truth(UnitAffectingCombat("player")) end
 local function requestDelete(c,source)
  local current=bagCandidate(c.bag,c.slot)
  if not same(current,c) then say("Inventory or filter changed; deletion cancelled."); return false end
  if not cursorClear() then say("Cursor busy or APIs unavailable; deletion cancelled."); return false end
- if source~="manual" and (UnitAffectingCombat and truth(UnitAffectingCombat("player"))) then say("Cleanup paused in combat."); return false end
+ if source~="manual" and inCombat() then return false end
  if source~="manual" and ((MerchantFrame and MerchantFrame:IsShown()) or (TradeFrame and TradeFrame:IsShown()) or (BankFrame and BankFrame:IsShown())) then say("Cleanup cancelled while merchant/trade/bank is open."); return false end
  local counts=inventory(); local id=itemID(c.link)
  PickupContainerItem(c.bag,c.slot)
@@ -199,9 +200,15 @@ local function cleanupTick()
   local q=queue; local c=q.list[q.index]
   if not c then queue=nil; if refresh then refresh() end
   elseif (q.source~="bulk" and (settings.cleanup~=q.source or settings.dryrun)) then queue=nil; say("Automatic cleanup cancelled.")
+  elseif inCombat() then
+   if not q.combatPaused then q.combatPaused=true; say("Cleanup paused in combat; pending stacks retained.") end
+  elseif lootOpen or (due and now<due) then
+   -- Wait for the next loot window and its bag updates to settle.
   else
-   local id=itemID(c.link); local counts=inventory()
-   if q.expected and (counts[id] or 0)~=q.expected[id] then queue=nil; say("New loot quantity changed; cleanup stopped."); scan()
+   if q.combatPaused then q.combatPaused=nil; say("Combat ended; resuming cleanup.") end
+   local id=itemID(c.link); local counts,free=inventory()
+   if q.source=="full" and free>0 then queue=nil; say("Bags have free space; cleanup cancelled.")
+   elseif q.expected and (counts[id] or 0)~=q.expected[id] then queue=nil; say("New loot quantity changed; cleanup stopped."); scan()
    else
     q.index=q.index+1
     if not requestDelete(c,q.source) then queue=nil; scan()
@@ -238,7 +245,7 @@ local function makeGUI()
   local b=CreateFrame("CheckButton","VSLCheck"..key,panel,"UICheckButtonTemplate"); b:SetWidth(24); b:SetHeight(24); b:SetPoint("TOPLEFT",panel,"TOPLEFT",x,y); label(s,x+25,y-6,"GameFontHighlightSmall")
   b:SetScript("OnClick",function() settings[key]=truth(b:GetChecked()) and true or false; cancelCleanup(); scan() end); checks[key]=b
  end
- label("VanillaSmartLoot 0.4.0",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
+ label("VanillaSmartLoot 0.4.1",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
  label("SELECTIVE LOOT",22,-48); label("Mode",22,-75)
  local mode=button("",86,-69,140,function() if settings.mode=="off" then settings.mode="value" elseif settings.mode=="value" then settings.mode="cloth" else settings.mode="off" end; cancelCleanup(); scan() end)
  check("allowgroup","Allow party / raid",22,-95)
@@ -305,9 +312,9 @@ f:SetScript("OnUpdate",function() cleanupTick() end)
 f:SetScript("OnEvent",function()
  if event=="PLAYER_LOGIN" then
   VSLSettings=VSLSettings or {}; settings=VSLSettings; settings.mode=settings.mode or "off"; settings.threshold=settings.threshold or 5000; settings.keep=settings.keep or {}
-  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
-  if settings.version~="0.4.0" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
-  settings.version="0.4.0"
+  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" and settings.version~="0.4.1" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
+  if settings.version~="0.4.0" and settings.version~="0.4.1" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
+  settings.version="0.4.1"
   settings.cleanup=cleanupModes[settings.cleanup] and settings.cleanup or "manual"
   -- Re-arm explicitly after every login/reload to avoid unattended deletion.
   settings.dryrun=true
@@ -316,13 +323,15 @@ f:SetScript("OnEvent",function()
   if settings.clothkeep==nil then settings.clothkeep=false end
   say("Loaded. /vsl opens settings.")
  elseif settings and event=="LOOT_OPENED" then
-  if queue then queue=nil; say("Cleanup queue stopped: new loot opened.") end
+  lootOpen=true
+  if queue and queue.source=="bulk" then queue=nil; say("Manual bulk cleanup stopped: new loot opened.") end
   if settings.cleanup~="manual" then
    local counts=inventory(); session={before=counts,received={},mode=settings.cleanup}; due=nil
   end
   if settings.mode~="off" or settings.debug then loot(settings.auto,false) end
  elseif settings and event=="CHAT_MSG_LOOT" then lootMessage(arg1)
  elseif settings and event=="LOOT_CLOSED" then
+  lootOpen=false
   if session then due=GetTime()+0.8 end
   if settings.debug then say("Event "..event.."; slot="..tostring(arg1)) end
  elseif settings and settings.debug and (event=="LOOT_SLOT_CLEARED" or event=="LOOT_BIND_CONFIRM") then say("Event "..event.."; slot="..tostring(arg1))

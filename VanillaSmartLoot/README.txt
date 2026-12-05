@@ -1,4 +1,4 @@
-VanillaSmartLoot 0.4.0 - WoW Vanilla 1.12.1
+VanillaSmartLoot 0.4.1 - WoW Vanilla 1.12.1
 Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
 /vsl opens the configuration panel. Existing threshold and whitelist are retained; see upgrade notes.
 On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
@@ -63,3 +63,11 @@ button lists protected IDs in chat; use Remove or /vsl unkeep ID to edit.
 Commands: /vsl cleanup manual|new|full|all, /vsl dryrun on|off, /vsl stop.
 New functionality tested with simulated game APIs and Lua 5.3 (Vanilla-compatible
 syntax); actual Microbot event ordering and automatic deletion need in-game testing.
+
+0.4.1 - Combat pause fix
+Pending cleanup queues pause without advancing during combat and resume on the
+next update outside combat, after any open loot window settles. Existing settings
+are preserved on upgrade from 0.4.0; dry run is rearmed and statistics reset.
+If a new loot changes the expected count or slot identity, deletion still stops
+conservatively. Manual bulk queues are still cancelled by opening a new loot window.
+Bags full rechecks free slots before deletion.
