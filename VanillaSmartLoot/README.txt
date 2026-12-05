@@ -1,4 +1,4 @@
-VanillaSmartLoot 0.4.2 - WoW Vanilla 1.12.1
+VanillaSmartLoot 0.4.3 - WoW Vanilla 1.12.1
 Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
 /vsl opens the configuration panel. Existing threshold and whitelist are retained; see upgrade notes.
 On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
@@ -18,7 +18,9 @@ Bandage valuation assumes recipes are learned and ignores crafting time and AH p
 Scan bags lists below-threshold stacks, lowest potential first; Raw now = immediate vendor price.
 Delete requires two clicks on the same row; item and count are rechecked, and occupied cursor blocks deletion.
 Any client delete confirmation must be handled manually. No automatic selling.
-Always protect quest/key/recipe/container types, hearthstone, unknown/zero vendor values and whitelist.
+Always protect quest/key/container types, hearthstone, unknown/zero vendor values and whitelist.
+Recipes are protected by default; toggle Protect recipes or /vsl recipes on/off.
+Other protections (rarity, soulbound, whitelist, unknown values) still apply.
 Old API cannot recognize every quest starter, useful reagent or custom item.
 Use caution; whitelist valuable or useful items. Vendor data may differ from your server.
 Commands: /vsl value|cloth|off, /vsl auto on/off, /vsl shift on/off, /vsl price 50,
@@ -77,3 +79,5 @@ listing or deleting below-threshold items. If the tooltip cannot be read,
 the item is retained while protection is enabled. Applies to all cleanup modes,
 including manual and bulk deletion; does not protect unbound BoE items.
 /vsl soulbound on/off toggles the setting. Existing settings are preserved.
+
+0.4.3: Adds configurable recipe protection, default on. Existing settings retained.

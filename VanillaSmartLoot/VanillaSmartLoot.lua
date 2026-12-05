@@ -47,7 +47,8 @@ local function decision(link,mode)
  local name,q,kind,sub,stack=itemInfo(id)
  if settings.keep[id] or id==6948 then return true,"whitelist / hearthstone" end
  if not name or not q or not kind then return true,"unknown item" end
- if kind=="Quest" or kind=="Key" or kind=="Recipe" or kind=="Container" then return true,"protected type" end
+ if kind=="Quest" or kind=="Key" or kind=="Container" then return true,"protected type" end
+ if kind=="Recipe" and settings.recipes then return true,"protected recipe" end
  if mode=="cloth" then
   if cloth[id] or (kind=="Trade Goods" and sub=="Cloth") or q>=2 then return true,"cloth or green+" end
   return false,"not cloth or green+"
@@ -262,7 +263,7 @@ end
 local function status()
  say("Mode: "..settings.mode.."; auto: "..tostring(settings.auto).."; threshold: "..money(settings.threshold).."; valuation: "..settings.valuation)
  say("Cleanup: "..settings.cleanup.."; dry run: "..tostring(settings.dryrun))
- say("Green protection: "..tostring(settings.green).."; Soulbound protection: "..tostring(settings.soulbound).."; Shift-only: "..tostring(settings.shift).."; Party/raid allowed: "..tostring(settings.allowgroup).."; /vsl opens settings.")
+ say("Green protection: "..tostring(settings.green).."; Soulbound protection: "..tostring(settings.soulbound).."; Recipe protection: "..tostring(settings.recipes).."; Shift-only: "..tostring(settings.shift).."; Party/raid allowed: "..tostring(settings.allowgroup).."; /vsl opens settings.")
 end
 local function makeGUI()
  panel=CreateFrame("Frame","VSLConfigFrame",UIParent); panel:SetWidth(630); panel:SetHeight(594); panel:SetPoint("CENTER",UIParent,"CENTER",0,0)
@@ -277,7 +278,7 @@ local function makeGUI()
   local b=CreateFrame("CheckButton","VSLCheck"..key,panel,"UICheckButtonTemplate"); b:SetWidth(24); b:SetHeight(24); b:SetPoint("TOPLEFT",panel,"TOPLEFT",x,y); label(s,x+25,y-6,"GameFontHighlightSmall")
   b:SetScript("OnClick",function() settings[key]=truth(b:GetChecked()) and true or false; cancelCleanup(); scan() end); checks[key]=b
  end
- label("VanillaSmartLoot 0.4.2",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
+ label("VanillaSmartLoot 0.4.3",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
  label("SELECTIVE LOOT",22,-48); label("Mode",22,-75)
  local mode=button("",86,-69,140,function() if settings.mode=="off" then settings.mode="value" elseif settings.mode=="value" then settings.mode="cloth" else settings.mode="off" end; cancelCleanup(); scan() end)
  check("allowgroup","Allow party / raid",22,-95)
@@ -294,7 +295,9 @@ local function makeGUI()
  button("Cloth values",470,-173,135,clothValues)
  check("green","Protect green",22,-203); check("blue","Protect blue",177,-203); check("epic","Protect epic+",332,-203); check("clothkeep","Keep all cloth",477,-203)
  check("soulbound","Protect soulbound",22,-227)
- label("Quest, keys, recipes, bags, unknown prices and whitelist always protected.",192,-233,"GameFontHighlightSmall")
+ check("recipes","Protect recipes",192,-227)
+ label("Quest, keys, bags always protected.",352,-230,"GameFontHighlightSmall")
+ label("Unknown prices / whitelist protected.",352,-242,"GameFontHighlightSmall")
  label("INVENTORY CLEANUP",22,-257)
  local cleanupButton=button("",22,-277,165,cycleCleanup)
  check("dryrun","Auto dry run",196,-277)
@@ -345,10 +348,11 @@ f:SetScript("OnUpdate",function() cleanupTick() end)
 f:SetScript("OnEvent",function()
  if event=="PLAYER_LOGIN" then
   VSLSettings=VSLSettings or {}; settings=VSLSettings; settings.mode=settings.mode or "off"; settings.threshold=settings.threshold or 5000; settings.keep=settings.keep or {}
-  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
-  if settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
-  settings.version="0.4.2"
+  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
+  if settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
+  settings.version="0.4.3"
   if settings.soulbound==nil then settings.soulbound=true end
+  if settings.recipes==nil then settings.recipes=true end
   settings.cleanup=cleanupModes[settings.cleanup] and settings.cleanup or "manual"
   -- Re-arm explicitly after every login/reload to avoid unattended deletion.
   settings.dryrun=true
@@ -377,7 +381,7 @@ SlashCmdList["VANILLASMARTLOOT"]=function(msg)
  local a,b,cmd,rest=string.find(msg or "","^%s*(%S+)%s*(.-)%s*$"); cmd=cmd and string.lower(cmd) or ""; rest=rest or ""
  if cmd=="" or cmd=="gui" then showGUI(); return
  elseif cmd=="cloth" or cmd=="value" or cmd=="off" then settings.mode=cmd
- elseif (cmd=="auto" or cmd=="clothkeep" or cmd=="green" or cmd=="blue" or cmd=="epic" or cmd=="soulbound" or cmd=="shift" or cmd=="allowgroup" or cmd=="debug") and (rest=="on" or rest=="off") then settings[cmd]=(rest=="on")
+ elseif (cmd=="auto" or cmd=="clothkeep" or cmd=="green" or cmd=="blue" or cmd=="epic" or cmd=="soulbound" or cmd=="recipes" or cmd=="shift" or cmd=="allowgroup" or cmd=="debug") and (rest=="on" or rest=="off") then settings[cmd]=(rest=="on")
  elseif cmd=="valuation" and (rest=="raw" or rest=="yield" or rest=="density") then settings.valuation=rest
  elseif cmd=="bandages" and (rest=="on" or rest=="off") then settings.valuation=rest=="on" and "density" or "raw"
  elseif cmd=="clothvalues" then clothValues(); return
@@ -389,6 +393,6 @@ SlashCmdList["VANILLASMARTLOOT"]=function(msg)
  elseif cmd=="preview" then scan(true); return
  elseif cmd=="loot" then loot(true,true); return
  elseif cmd=="lootpreview" then loot(false,true); return
- else status(); say("/vsl [gui|off|value|cloth|auto on/off|shift on/off|allowgroup on/off|debug on/off|price N|valuation raw/yield/density|green on/off|soulbound on/off|preview|loot|lootpreview|cleanup manual/new/full/all|dryrun on/off|stop|keep ID|unkeep ID]"); return end
+ else status(); say("/vsl [gui|off|value|cloth|auto on/off|shift on/off|allowgroup on/off|debug on/off|price N|valuation raw/yield/density|green on/off|soulbound on/off|recipes on/off|preview|loot|lootpreview|cleanup manual/new/full/all|dryrun on/off|stop|keep ID|unkeep ID]"); return end
  cancelCleanup(); if panel and panel:IsShown() then scan() end; status()
 end
