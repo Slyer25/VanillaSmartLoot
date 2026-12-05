@@ -5,11 +5,18 @@ function CreateFrame(kind,name,parent,template)
  local f={shown=true,scripts={},text='',checked=false}
  local mt={__index=function(t,k) return function() end end}; setmetatable(f,mt)
  function f:SetScript(k,v) self.scripts[k]=v end
- function f:CreateFontString() return CreateFrame('font') end
+ function f:CreateFontString(name) return CreateFrame('font',name) end
  function f:CreateTexture() return CreateFrame('texture') end
  function f:GetCenter() return 510,420 end
  function f:SetText(s) self.text=s end
  function f:GetText() return self.text end
+ function f:SetWidth(v) self.width=v end
+ function f:SetHeight(v) self.height=v end
+ function f:GetFont() return 'Fonts/FRIZQT__.TTF',10,'' end
+ function f:SetFont(path,size,flags) self.fontSize=size end
+ function f:GetStringWidth() return string.len(self.text)*5 end
+ function f:SetOwner(owner,anchor) self.owner=owner end
+ function f:AddLine(s) self.lines=self.lines or {}; table.insert(self.lines,s) end
  function f:SetChecked(v) self.checked=v end
  function f:GetChecked() return self.checked end
  function f:Show() self.shown=true end
@@ -46,7 +53,7 @@ function DeleteCursorItem() cursor=nil end
 function UnitAffectingCombat() return combat end
 function GetNumLootItems() return 0 end; function GetNumPartyMembers() return 1 end; function GetNumRaidMembers() return 0 end
 function GetLootMethod() return 'freeforall' end; function IsShiftKeyDown() return nil end
-GameTooltip=CreateFrame('tooltip');
+GameTooltip=CreateFrame('tooltip'); function GameTooltip:SetText(s) self.text=s; self.lines={} end
 VSLSettings={version='0.3.2',mode='value',auto=true,threshold=5000,valuation='density',green=false,blue=true,epic=true,keep={}}
 dofile('VendorData.lua'); dofile('VanillaSmartLoot.lua')
 local f
@@ -84,7 +91,7 @@ bag={}; combat=true; loot(117,1,1); bag[1][2]=2; combat=false; tick(5); assert(b
 bag={}; combat=true; loot(117,1,1); cmd('stop'); combat=false; tick(5); assert(bag[1]); pass('Stop cancels paused queue')
 cmd('cleanup all'); cmd('dryrun off'); bag={}; combat=true; loot(117,1,1); combat=false; tick(5); assert(not bag[1]); pass('entire inventory resumes after combat')
 cmd('cleanup full'); cmd('dryrun off'); combat=true; bag={{117,1},{117,1},{117,1}}; loot(117,1,4); bag[4]=nil; combat=false; tick(5); assert(bag[1] and bag[2] and bag[3]); pass('bags full rechecks free slots after combat')
-VSLSettings.version='0.4.0'; VSLSettings.cleanup='new'; VSLSettings.threshold=10000; VSLSettings.keep[117]=true; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.1' and VSLSettings.cleanup=='new' and VSLSettings.threshold==10000 and VSLSettings.keep[117] and VSLSettings.dryrun); pass('0.4.0 migration preserves mode threshold whitelist and rearms dry run')
+VSLSettings.version='0.4.0'; VSLSettings.cleanup='new'; VSLSettings.threshold=10000; VSLSettings.keep[117]=true; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.2' and VSLSettings.cleanup=='new' and VSLSettings.threshold==10000 and VSLSettings.keep[117] and VSLSettings.dryrun); pass('0.4.0 migration preserves mode threshold whitelist and rearms dry run')
 
 assert(VSLSettings.soulbound==true); pass('soulbound defaults on after migration')
 cmd('unkeep 117'); cmd('cleanup all'); cmd('dryrun off'); bag={{25,1,true},{25,1,false}}; loot(117,1,3); assert(bag[1] and not bag[2] and not bag[3]); pass('bound and unbound copies of same ID handled independently')
@@ -101,7 +108,7 @@ cmd('recipes off'); bag={}; loot(117,1,1); assert(not bag[1]); pass('unprotected
 bag={{117,1,true}}; loot(25,1,2); assert(bag[1] and not bag[2]); pass('soulbound protection overrides recipe setting')
 cmd('keep 117'); bag={}; loot(117,1,1); assert(bag[1]); cmd('unkeep 117'); pass('whitelist overrides recipe setting')
 cmd('cleanup manual'); cmd('price 50'); click('Delete All'); click('CONFIRM ALL'); tick(6); assert(not bag[1]); pass('recipe eligible for manual bulk cleanup')
-VSLSettings.version='0.4.2'; VSLSettings.recipes=nil; ev('PLAYER_LOGIN'); assert(VSLSettings.recipes and VSLSettings.version=='0.5.1' and VSLSettings.cleanup=='manual'); pass('v0.4.2 migration')
+VSLSettings.version='0.4.2'; VSLSettings.recipes=nil; ev('PLAYER_LOGIN'); assert(VSLSettings.recipes and VSLSettings.version=='0.5.2' and VSLSettings.cleanup=='manual'); pass('v0.4.2 migration')
 cmd('recipes off'); ev('PLAYER_LOGIN'); assert(VSLSettings.recipes==false and VSLSettings.dryrun); pass('recipe setting persists')
 assert(named.VSLCheckrecipes); named.VSLCheckrecipes:SetChecked(1); named.VSLCheckrecipes.scripts.OnClick(); assert(VSLSettings.recipes); pass('recipe GUI toggle')
 -- v0.5 additions
@@ -127,7 +134,7 @@ click('Remove'); assert(not VSLSettings.keep[4337]); pass('whitelist GUI removal
 click('Always discard'); click('Remove'); assert(not VSLSettings.discard[25]); pass('blacklist GUI removal')
 click('Advanced'); assert(named.VSLCheckminimap and named.VSLCheckindicator and named.VSLChecknotify); cmd('minimap off'); assert(not named.VSLMinimapButton:IsShown()); cmd('minimap on'); assert(named.VSLMinimapButton:IsShown()); pass('minimap visibility')
 cmd('indicator off'); assert(not named.VSLStatusIndicator:IsShown()); cmd('indicator on'); assert(named.VSLStatusIndicator:IsShown()); pass('indicator visibility')
-VSLSettings.version='0.4.3'; VSLSettings.cleanup='new'; VSLSettings.threshold=8000; VSLSettings.soulbound=false; VSLSettings.recipes=false; VSLSettings.keep[4337]=true; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.1' and VSLSettings.cleanup=='new' and VSLSettings.threshold==8000 and VSLSettings.keep[4337] and VSLSettings.soulbound==false and VSLSettings.recipes==false and VSLSettings.dryrun); pass('0.4.3 migration preserves settings')
+VSLSettings.version='0.4.3'; VSLSettings.cleanup='new'; VSLSettings.threshold=8000; VSLSettings.soulbound=false; VSLSettings.recipes=false; VSLSettings.keep[4337]=true; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.2' and VSLSettings.cleanup=='new' and VSLSettings.threshold==8000 and VSLSettings.keep[4337] and VSLSettings.soulbound==false and VSLSettings.recipes==false and VSLSettings.dryrun); pass('0.4.3 migration preserves settings')
 VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.dryrun and VSLSettings.discard[4585] and VSLSettings.notify==false and VSLSettings.debug==true and VSLSettings.cleanupdebug==false and VSLSettings.minimap and VSLSettings.indicator); pass('0.5.0 settings persist and dry run rearms')
 -- v0.5.1 additions: use actual Vanilla stack sizes in the new fixtures.
 local prevInfo=GetItemInfo
@@ -157,3 +164,15 @@ cmd('lockboxes off'); bag={}; loot(4636,1,1); assert(not bag[1]); pass('lockbox 
 cmd('lockboxes on'); bag={{4636,1}}; loot(13875,1,2); assert(bag[1] and bag[2]); pass('lockbox and ironbound chest protected')
 cmd('scrolls max'); ev('PLAYER_LOGIN'); assert(VSLSettings.scrolls=='max' and VSLSettings.lockboxes and VSLSettings.dryrun); pass('new protection settings persist')
 named.VSLStatusIndicator.scripts.OnDragStop(); named.VSLConfigFrame.scripts.OnDragStop(); assert(VSLSettings.indicatorPosition.x==10 and VSLSettings.panelPosition.y==20); pass('drag saves positions')
+-- v0.5.2 compact indicator and upgrade regression checks.
+local ind=named.VSLStatusIndicator; local indText=named.VSLStatusIndicatorText
+local function tooltipHas(s) for _,v in ipairs(GameTooltip.lines or {}) do if string.find(v,s,1,true) then return true end end return false end
+cmd('stop'); assert(indText:GetText()=='VSL: MAN' and ind.height==14 and ind.width==50 and indText.fontSize==9); pass('compact manual indicator')
+cmd('cleanup new'); assert(indText:GetText()=='VSL: DRY'); pass('compact dry-run indicator')
+ind.scripts.OnEnter(); assert(GameTooltip:IsShown() and tooltipHas('Status: DRY RUN') and tooltipHas('Cleanup: New loot only') and tooltipHas('Auto dry run: On') and tooltipHas('Threshold:') and tooltipHas('Loot filter:')); pass('full indicator tooltip')
+cmd('cleanup full'); assert(indText:GetText()=='VSL: DRY' and tooltipHas('Cleanup: Bags full')); cmd('price 123'); assert(tooltipHas('Threshold: 1g 23s 00c')); pass('tooltip refreshes without label change')
+cmd('dryrun off'); assert(indText:GetText()=='VSL: AUTO' and tooltipHas('Status: ACTIVE')); pass('compact active indicator')
+combat=true; tick(1); assert(indText:GetText()=='VSL: PAUSE' and ind.width==60 and tooltipHas('PAUSED (combat)')); combat=false; tick(1); assert(indText:GetText()=='VSL: AUTO'); pass('combat pause and resume indicator')
+ind.scripts.OnLeave(); assert(not GameTooltip:IsShown()); ind.scripts.OnEnter(); cmd('indicator off'); assert(not ind:IsShown() and not GameTooltip:IsShown()); cmd('indicator on'); assert(ind:IsShown() and not GameTooltip:IsShown()); pass('indicator hide clears tooltip')
+VSLSettings.version='0.5.1'; VSLSettings.cleanup='new'; VSLSettings.mode='value'; VSLSettings.valuation='yield'; VSLSettings.green=true; VSLSettings.threshold=12300; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.2' and VSLSettings.cleanup=='new' and VSLSettings.mode=='value' and VSLSettings.valuation=='yield' and VSLSettings.green and VSLSettings.threshold==12300 and VSLSettings.dryrun and VSLSettings.indicatorPosition.x==10 and VSLSettings.panelPosition.y==20); pass('0.5.1 upgrade preserves settings and positions')
+VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.2' and VSLSettings.mode=='value' and VSLSettings.cleanup=='new' and VSLSettings.valuation=='yield' and VSLSettings.green and VSLSettings.dryrun); pass('0.5.2 reload preserves settings and rearms dry run')

@@ -2,7 +2,7 @@
 
 Smart inventory management for the original World of Warcraft Vanilla 1.12.1 client (Interface 11200). Developed and tested with the Microbot server's native autoloot.
 
-**Current validated version:** v0.5.1 (Microbot, 2026-12-05). **Previously validated baseline:** v0.4.3. See [CHANGELOG](CHANGELOG.md) for historical snapshots and test status.
+**Current development version:** v0.5.2 (in-game UI verification pending). **Current validated version:** v0.5.1 (Microbot, 2026-12-05). **Previously validated baseline:** v0.4.3. See [CHANGELOG](CHANGELOG.md) for historical snapshots and test status.
 
 ## Installation
 
@@ -15,7 +15,7 @@ Download the addon ZIP from [Releases](https://github.com/Slyer25/VanillaSmartLo
 - Optional manual actual-stack valuation for end-of-session cleanup.
 - Dry run for automatic cleanup, confirmed manual deletion, combat pause/resume and session statistics.
 - Configurable rarity, Soulbound, recipe, scroll and lockbox protections; whitelist and blacklist.
-- Tabbed GUI, minimap button, movable status indicator and separate diagnostics.
+- Tabbed GUI, minimap button, compact movable status indicator with detailed hover tooltip and separate diagnostics.
 
 ## Safety and compatibility
 

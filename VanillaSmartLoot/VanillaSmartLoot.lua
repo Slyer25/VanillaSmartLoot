@@ -319,7 +319,7 @@ local function makeGUI()
   local b=CreateFrame("CheckButton","VSLCheck"..key,parent,"UICheckButtonTemplate"); b:SetWidth(24); b:SetHeight(24); b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y); label(s,x+25,y-6,"GameFontHighlightSmall")
   b:SetScript("OnClick",function() settings[key]=truth(b:GetChecked()) and true or false; if key~="notify" and key~="debug" and key~="cleanupdebug" and key~="minimap" and key~="indicator" then cancelCleanup(); scan() else refresh() end end); checks[key]=b
  end
- label("VanillaSmartLoot 0.5.1",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
+ label("VanillaSmartLoot 0.5.2",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
  local tabs,tabButtons={},{}; local activeTab="Cleanup"; local selectTab
  for i,name in ipairs({"Cleanup","Filters","Lists","Advanced"}) do
   local key=name; tabButtons[key]=button(key,20+(i-1)*150,-42,145,function() selectTab(key) end)
@@ -459,22 +459,37 @@ createIndicator=function()
  minimapButton:SetScript("OnClick",showGUI)
  minimapButton:SetScript("OnEnter",function() GameTooltip:SetOwner(minimapButton,"ANCHOR_LEFT"); GameTooltip:SetText("VanillaSmartLoot"); local st=cleanupStatus(); GameTooltip:AddLine(st.." - "..(cleanupModes[settings.cleanup] or "Manual")); GameTooltip:AddLine("Threshold: "..money(settings.threshold)); GameTooltip:AddLine("Click to open settings"); GameTooltip:Show() end)
  minimapButton:SetScript("OnLeave",function() GameTooltip:Hide() end)
- local indicator=CreateFrame("Frame","VSLStatusIndicator",UIParent); indicator:SetWidth(245); indicator:SetHeight(22); restorePosition(indicator,"indicatorPosition",0,180); indicator:SetFrameStrata("MEDIUM")
+ local indicator=CreateFrame("Frame","VSLStatusIndicator",UIParent); indicator:SetWidth(60); indicator:SetHeight(14); restorePosition(indicator,"indicatorPosition",0,180); indicator:SetFrameStrata("MEDIUM")
  indicator:SetClampedToScreen(true); indicator:EnableMouse(true); indicator:SetMovable(true); indicator:RegisterForDrag("LeftButton")
- indicator:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",tile=true,tileSize=16,edgeSize=10,insets={left=3,right=3,top=3,bottom=3}}); indicator:SetBackdropColor(0,0,0,0.9)
+ indicator:SetBackdrop({bgFile="Interface\\Tooltips\\UI-Tooltip-Background",edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",tile=true,tileSize=16,edgeSize=6,insets={left=2,right=2,top=2,bottom=2}}); indicator:SetBackdropColor(0,0,0,0.9)
  indicator:SetScript("OnDragStart",function() indicator:StartMoving() end)
  indicator:SetScript("OnDragStop",function() indicator:StopMovingOrSizing(); savePosition(indicator,"indicatorPosition") end)
- indicator:SetScript("OnEnter",function() GameTooltip:SetOwner(indicator,"ANCHOR_BOTTOM"); GameTooltip:SetText("VanillaSmartLoot"); GameTooltip:AddLine("Drag with left mouse button to move"); GameTooltip:Show() end)
- indicator:SetScript("OnLeave",function() GameTooltip:Hide() end)
- local label=indicator:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); label:SetPoint("CENTER",indicator,"CENTER",0,0)
+ local label=indicator:CreateFontString("VSLStatusIndicatorText","OVERLAY","GameFontNormalSmall"); label:SetPoint("CENTER",indicator,"CENTER",0,0)
+ local font,size,flags=label:GetFont(); if font then label:SetFont(font,9,flags) end
+ local shortStatus={MANUAL="MAN",["DRY RUN"]="DRY",["PAUSED (combat)"]="PAUSE",ACTIVE="AUTO"}
+ local hovered=false
+ local function indicatorTooltip()
+  GameTooltip:SetOwner(indicator,"ANCHOR_BOTTOM"); GameTooltip:SetText("VanillaSmartLoot")
+  local st,r,g,b=cleanupStatus(); GameTooltip:AddLine("Status: "..st,r,g,b)
+  GameTooltip:AddLine("Cleanup: "..(cleanupModes[settings.cleanup] or "Manual"))
+  GameTooltip:AddLine("Auto dry run: "..(settings.dryrun and "On" or "Off"))
+  GameTooltip:AddLine("Threshold: "..money(settings.threshold))
+  GameTooltip:AddLine("Loot filter: "..settings.mode.." / Cloth: "..settings.valuation)
+  GameTooltip:AddLine("Drag with left mouse button to move"); GameTooltip:Show()
+ end
+ local function hideIndicatorTooltip() if hovered then hovered=false; GameTooltip:Hide() end end
+ indicator:SetScript("OnEnter",function() hovered=true; indicatorTooltip() end)
+ indicator:SetScript("OnLeave",hideIndicatorTooltip); indicator:SetScript("OnHide",hideIndicatorTooltip)
  local last
  refreshIndicator=function()
-  local st,r,g,b=cleanupStatus(); local text="VSL: "..st.." - "..(cleanupModes[settings.cleanup] or "Manual")
-  local key=text..tostring(settings.minimap)..tostring(settings.indicator)
+  local st,r,g,b=cleanupStatus(); local text="VSL: "..(shortStatus[st] or st)
+  local key=text..":"..tostring(settings.minimap)..":"..tostring(settings.indicator)..":"..settings.cleanup..":"..tostring(settings.dryrun)..":"..tostring(settings.threshold)..":"..settings.mode..":"..settings.valuation
   if last==key then return end; last=key
+  label:SetText(text); label:SetTextColor(r,g,b); indicator:SetWidth(math.max(40,math.ceil(label:GetStringWidth() or 0)+10))
   if settings.minimap then minimapButton:Show() else minimapButton:Hide() end
   if settings.indicator then indicator:Show() else indicator:Hide() end
-  label:SetText(text); label:SetTextColor(r,g,b); if guiStatusText then guiStatusText:SetText(st); guiStatusText:SetTextColor(r,g,b) end
+  if hovered then indicatorTooltip() end
+  if guiStatusText then guiStatusText:SetText(st); guiStatusText:SetTextColor(r,g,b) end
  end
  refreshIndicator()
 end
@@ -483,9 +498,9 @@ f:SetScript("OnUpdate",function() cleanupTick() end)
 f:SetScript("OnEvent",function()
  if event=="PLAYER_LOGIN" then
   VSLSettings=VSLSettings or {}; settings=VSLSettings; settings.mode=settings.mode or "off"; settings.threshold=settings.threshold or 5000; settings.keep=settings.keep or {}
-  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" and settings.version~="0.5.1" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
-  if settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" and settings.version~="0.5.1" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
-  settings.version="0.5.1"
+  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" and settings.version~="0.5.1" and settings.version~="0.5.2" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
+  if settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" and settings.version~="0.5.1" and settings.version~="0.5.2" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
+  settings.version="0.5.2"
   if not scrollLabels[settings.scrolls] then settings.scrolls="max" end
   if settings.lockboxes==nil then settings.lockboxes=false end
   manualActual=false
