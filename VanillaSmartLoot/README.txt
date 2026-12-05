@@ -1,4 +1,4 @@
-VanillaSmartLoot 0.5.0 - WoW Vanilla 1.12.1
+VanillaSmartLoot 0.5.1 - WoW Vanilla 1.12.1
 Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
 /vsl opens the configuration panel. Existing threshold and whitelist are retained; see upgrade notes.
 On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
@@ -107,3 +107,14 @@ Dry run rearms on every login/reload and on mode changes. The safety checks
 and cleanup engine are retained. The candidate selection now includes blacklist.
 Bags Full still requires live client validation. Consumable protections, profiles
 and persistent stats are deferred to a later version.
+
+0.5.1: Scrolls cycles Rank IV only (default), All ranks, Off. /vsl scrolls max/all/off.
+All 24 standard stat/protection scroll IDs are explicit. Protection wins over blacklist.
+Protect lockboxes is off by default. /vsl lockboxes on/off. Covers standard lockboxes, junkboxes and locked fishing chests.
+Other protections and thresholds still apply. New options are saved per character; dry run rearms on reload.
+Drag the status indicator or main panel to move; position is saved.
+Food/bandage/tool filters, profiles and persistent statistics remain planned.
+
+Manual Actual stack value: check the box on Cleanup, or /vsl actual on/off.
+Manual candidate list, Delete and Delete All then use unit vendor price times the quantity in each bag slot. Max slot and Raw now are both displayed. No crafting assumption in actual mode. Equality with threshold is retained. All enabled protections and blacklist precedence remain. Automatic cleanup ALWAYS uses max slot value. The manual option resets to off on login/reload. Delete All still requires two clicks and rechecks every stack.
+Potion ranks, elixir protection, other consumable filters, profiles and persistent statistics are deferred.
