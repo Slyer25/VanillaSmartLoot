@@ -1,4 +1,4 @@
-VanillaSmartLoot 0.4.3 - WoW Vanilla 1.12.1
+VanillaSmartLoot 0.5.0 - WoW Vanilla 1.12.1
 Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
 /vsl opens the configuration panel. Existing threshold and whitelist are retained; see upgrade notes.
 On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
@@ -81,3 +81,29 @@ including manual and bulk deletion; does not protect unbound BoE items.
 /vsl soulbound on/off toggles the setting. Existing settings are preserved.
 
 0.4.3: Adds configurable recipe protection, default on. Existing settings retained.
+
+0.5.0 - UI, lists, and notifications
+Cleanup: mode, dry run, status, threshold, candidate list, Scan bags, Delete All, Stop.
+Filters: rarity, cloth, Soulbound and recipe protections and cloth valuation.
+Lists: Always keep (whitelist) and Always discard (blacklist); add an ID or
+item hyperlink, browse pages, remove an entry. Unknown names can remain uncached.
+Blacklist bypasses the economic threshold only; whitelist, enabled quality/type
+protections, Soulbound, unknown/zero vendor values and mandatory protections win.
+Blacklist entries are still limited by the selected cleanup mode, evidence of
+new loot, combat restrictions, and dry run; they also appear in manual candidates.
+[D] marks a blacklist candidate. A blacklist entry alone never triggers deletion.
+Advanced: experimental selective loot (not working on Microbot in previous tests),
+confirmed deletion notifications, separate loot/cleanup debug, minimap and status
+visibility. The minimap button opens/closes the GUI. Status displays MANUAL,
+DRY RUN, ACTIVE or PAUSED (combat); it does not imply a deletion is underway.
+The minimap button is anchored at the upper left and status below the minimap;
+these may overlap third-party UI and can be independently hidden.
+Commands: /vsl discard ID or link, /vsl undiscard ID or link,
+/vsl cleanupdebug on/off, /vsl notify on/off, /vsl minimap on/off,
+/vsl indicator on/off. Existing commands retained.
+Existing 0.4.3 settings retained, blacklist starts empty, notifications default on.
+Old debug setting initially copied to cleanup debug; can change independently.
+Dry run rearms on every login/reload and on mode changes. The safety checks
+and cleanup engine are retained. The candidate selection now includes blacklist.
+Bags Full still requires live client validation. Consumable protections, profiles
+and persistent stats are deferred to a later version.

@@ -1,4 +1,5 @@
 local settings, panel, refresh, scan, pending
+local refreshIndicator, minimapButton, createIndicator, guiStatusText
 local bulkPending, queue, inflight, session, due, lootOpen
 local stats={stacks=0,items=0,copper=0}; local cleanupModes={manual="Manual",new="New loot only",full="Bags full",all="Entire inventory"}
 local clothList={{2589,"Linen Cloth"},{2592,"Wool Cloth"},{4306,"Silk Cloth"},{4338,"Mageweave Cloth"},{14047,"Runecloth"},{14256,"Felcloth"}}
@@ -57,6 +58,7 @@ local function decision(link,mode)
  if settings.clothkeep and (cloth[id] or (kind=="Trade Goods" and sub=="Cloth")) then return true,"protected cloth" end
  local total,method=effective(id,stack)
  if not total then return true,"unknown/zero price" end
+ if settings.discard and settings.discard[id] then return false,"blacklist (max stack "..money(total)..")",total end
  return total>=settings.threshold,"max stack "..money(total).." via "..method,total
 end
 local function grouped() return (GetNumPartyMembers and GetNumPartyMembers()>0) or (GetNumRaidMembers and GetNumRaidMembers()>0) end
@@ -165,7 +167,7 @@ local function requestDelete(c,source)
  if not truth(CursorHasItem()) then say("Pickup failed; no deletion requested."); return false end
  DeleteCursorItem()
  inflight={c=c,id=id,before=counts[id] or 0,at=GetTime()+0.5,source=source}
- say("Deletion requested: "..c.link.." x"..c.count.." ("..source..").")
+ if settings.cleanupdebug then say("Deletion requested: "..c.link.." x"..c.count.." ("..source..").") end
  return true
 end
 local function deleteCandidate(c)
@@ -201,12 +203,12 @@ local function finishLoot()
   -- Require explicit self-loot chat evidence AND an exact inventory count.
   for _,c in ipairs(candidates) do local id=itemID(c.link)
    if not current.before[id] and current.received[id] and counts[id]==current.received[id] then table.insert(list,c)
-   elseif settings.debug then say("New loot skip: "..c.link.." (preexisting or unconfirmed quantity)") end
+   elseif settings.cleanupdebug then say("New loot skip: "..c.link.." (preexisting or unconfirmed quantity)") end
   end
  end
  if settings.dryrun then
   for _,c in ipairs(list) do say("DRY RUN: would delete "..c.link.." x"..c.count.." ("..money(c.actual)..")") end
-  if settings.debug or table.getn(list)>0 then say("Dry run: "..table.getn(list).." candidate stack(s); nothing deleted.") end
+  if settings.cleanupdebug or table.getn(list)>0 then say("Dry run: "..table.getn(list).." candidate stack(s); nothing deleted.") end
  else startQueue(list,settings.cleanup,settings.cleanup=="new" and current.received or nil) end
 end
 local function lootMessage(msg)
@@ -216,7 +218,7 @@ local function lootMessage(msg)
  local a,b,id=string.find(msg,"item:(%d+)"); id=tonumber(id); if not id then return end
  local _,_,n=string.find(msg,"|h|r%s*x(%d+)"); if not n then local a,b,v=string.find(msg,"|h%s*x(%d+)"); n=v end; n=tonumber(n) or 1
  session.received[id]=(session.received[id] or 0)+n
- if settings.debug then say("Self loot evidence: "..id.." x"..n) end
+ if settings.cleanupdebug then say("Self loot evidence: "..id.." x"..n) end
 end
 local function cleanupTick()
  if not settings then return end
@@ -225,7 +227,7 @@ local function cleanupTick()
   local t=inflight; inflight=nil; local counts=inventory()
   if cursorClear() and (counts[t.id] or 0)==t.before-t.c.count then
    stats.stacks=stats.stacks+1; stats.items=stats.items+t.c.count; stats.copper=stats.copper+t.c.actual
-   say("Deleted: "..t.c.link.." x"..t.c.count)
+   if settings.notify then say("Deleted: "..t.c.link.." x"..t.c.count) end
   else queue=nil; say("Deletion not confirmed; cleanup stopped. Check cursor/client prompt.") end
   scan()
  end
@@ -234,11 +236,11 @@ local function cleanupTick()
   if not c then queue=nil; if refresh then refresh() end
   elseif (q.source~="bulk" and (settings.cleanup~=q.source or settings.dryrun)) then queue=nil; say("Automatic cleanup cancelled.")
   elseif inCombat() then
-   if not q.combatPaused then q.combatPaused=true; say("Cleanup paused in combat; pending stacks retained.") end
+   if not q.combatPaused then q.combatPaused=true; if settings.cleanupdebug then say("Cleanup paused in combat; pending stacks retained.") end end
   elseif lootOpen or (due and now<due) then
    -- Wait for the next loot window and its bag updates to settle.
   else
-   if q.combatPaused then q.combatPaused=nil; say("Combat ended; resuming cleanup.") end
+   if q.combatPaused then q.combatPaused=nil; if settings.cleanupdebug then say("Combat ended; resuming cleanup.") end end
    local id=itemID(c.link); local counts,free=inventory()
    if q.source=="full" and free>0 then queue=nil; say("Bags have free space; cleanup cancelled.")
    elseif q.expected and (counts[id] or 0)~=q.expected[id] then queue=nil; say("New loot quantity changed; cleanup stopped."); scan()
@@ -250,6 +252,7 @@ local function cleanupTick()
   end
  end
  if due and now>=due and not inflight and not queue then finishLoot() end
+ if refreshIndicator then refreshIndicator() end
 end
 local function cancelCleanup()
  queue=nil; session=nil; due=nil; bulkPending=nil; pending=nil
@@ -265,92 +268,182 @@ local function status()
  say("Cleanup: "..settings.cleanup.."; dry run: "..tostring(settings.dryrun))
  say("Green protection: "..tostring(settings.green).."; Soulbound protection: "..tostring(settings.soulbound).."; Recipe protection: "..tostring(settings.recipes).."; Shift-only: "..tostring(settings.shift).."; Party/raid allowed: "..tostring(settings.allowgroup).."; /vsl opens settings.")
 end
+local function cleanupStatus()
+ if settings.cleanup=="manual" then return "MANUAL",0.8,0.8,0.8 end
+ if settings.dryrun then return "DRY RUN",1,0.8,0.2 end
+ if inCombat() then return "PAUSED (combat)",1,0.65,0.2 end
+ return "ACTIVE",0.3,1,0.4
+end
 local function makeGUI()
- panel=CreateFrame("Frame","VSLConfigFrame",UIParent); panel:SetWidth(630); panel:SetHeight(594); panel:SetPoint("CENTER",UIParent,"CENTER",0,0)
+ panel=CreateFrame("Frame","VSLConfigFrame",UIParent); panel:SetWidth(630); panel:SetHeight(415); panel:SetPoint("CENTER",UIParent,"CENTER",0,0)
  panel:SetFrameStrata("DIALOG"); panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=32,insets={left=8,right=8,top=8,bottom=8}})
+ panel:SetBackdropColor(0.06,0.06,0.06,0.96)
  panel:EnableMouse(true); panel:SetMovable(true); panel:RegisterForDrag("LeftButton"); panel:SetScript("OnDragStart",function() panel:StartMoving() end); panel:SetScript("OnDragStop",function() panel:StopMovingOrSizing() end)
  table.insert(UISpecialFrames,"VSLConfigFrame")
- local function label(s,x,y,font) local l=panel:CreateFontString(nil,"OVERLAY",font or "GameFontNormal"); l:SetPoint("TOPLEFT",panel,"TOPLEFT",x,y); l:SetText(s); return l end
+ local parent=panel
+ local function label(s,x,y,font) local l=parent:CreateFontString(nil,"OVERLAY",font or "GameFontNormal"); l:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y); l:SetText(s); return l end
  local buttonID=0
- local function button(s,x,y,w,fn) buttonID=buttonID+1; local b=CreateFrame("Button","VSLButton"..buttonID,panel,"UIPanelButtonTemplate"); b:SetWidth(w); b:SetHeight(23); b:SetPoint("TOPLEFT",panel,"TOPLEFT",x,y); b:SetText(s); b:SetScript("OnClick",fn); return b end
+ local function button(s,x,y,w,fn) buttonID=buttonID+1; local b=CreateFrame("Button","VSLButton"..buttonID,parent,"UIPanelButtonTemplate"); b:SetWidth(w); b:SetHeight(23); b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y); b:SetText(s); b:SetScript("OnClick",fn); return b end
  local checks={}
  local function check(key,s,x,y)
-  local b=CreateFrame("CheckButton","VSLCheck"..key,panel,"UICheckButtonTemplate"); b:SetWidth(24); b:SetHeight(24); b:SetPoint("TOPLEFT",panel,"TOPLEFT",x,y); label(s,x+25,y-6,"GameFontHighlightSmall")
-  b:SetScript("OnClick",function() settings[key]=truth(b:GetChecked()) and true or false; cancelCleanup(); scan() end); checks[key]=b
+  local b=CreateFrame("CheckButton","VSLCheck"..key,parent,"UICheckButtonTemplate"); b:SetWidth(24); b:SetHeight(24); b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y); label(s,x+25,y-6,"GameFontHighlightSmall")
+  b:SetScript("OnClick",function() settings[key]=truth(b:GetChecked()) and true or false; if key~="notify" and key~="debug" and key~="cleanupdebug" and key~="minimap" and key~="indicator" then cancelCleanup(); scan() else refresh() end end); checks[key]=b
  end
- label("VanillaSmartLoot 0.4.3",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
- label("SELECTIVE LOOT",22,-48); label("Mode",22,-75)
- local mode=button("",86,-69,140,function() if settings.mode=="off" then settings.mode="value" elseif settings.mode=="value" then settings.mode="cloth" else settings.mode="off" end; cancelCleanup(); scan() end)
- check("allowgroup","Allow party / raid",22,-95)
- check("auto","Enable selective autoloot",244,-68); check("shift","Run only on Shift + loot (reversed client)",244,-95)
- check("debug","Debug loot",22,-120)
- button("Loot filtered",244,-120,140,function() loot(true,true) end)
- label("VALUE FILTER / PROTECTIONS",22,-150)
- label("Min stack (silver)",22,-180,"GameFontHighlightSmall")
- local edit=CreateFrame("EditBox","VSLPriceInput",panel,"InputBoxTemplate"); edit:SetWidth(66); edit:SetHeight(22); edit:SetPoint("TOPLEFT",panel,"TOPLEFT",145,-173); edit:SetAutoFocus(false); edit:SetMaxLetters(9)
- local function applyPrice() local n=tonumber(edit:GetText()); if n and n>=0 and n<=1000000 then settings.threshold=math.floor(n*100+0.5); cancelCleanup(); edit:ClearFocus(); scan() else say("Enter a valid silver amount.") end end
- edit:SetScript("OnEnterPressed",applyPrice); edit:SetScript("OnEscapePressed",function() edit:ClearFocus(); refresh() end)
- button("Apply",218,-173,65,applyPrice)
- local val=button("",304,-173,155,function() if settings.valuation=="density" then settings.valuation="yield" elseif settings.valuation=="yield" then settings.valuation="raw" else settings.valuation="density" end; cancelCleanup(); scan() end)
- button("Cloth values",470,-173,135,clothValues)
- check("green","Protect green",22,-203); check("blue","Protect blue",177,-203); check("epic","Protect epic+",332,-203); check("clothkeep","Keep all cloth",477,-203)
- check("soulbound","Protect soulbound",22,-227)
- check("recipes","Protect recipes",192,-227)
- label("Quest, keys, bags always protected.",352,-230,"GameFontHighlightSmall")
- label("Unknown prices / whitelist protected.",352,-242,"GameFontHighlightSmall")
- label("INVENTORY CLEANUP",22,-257)
- local cleanupButton=button("",22,-277,165,cycleCleanup)
- check("dryrun","Auto dry run",196,-277)
- local bulk=button("Delete All",380,-277,110,deleteAll)
- button("Stop",495,-277,110,function() cancelCleanup(); settings.cleanup="manual"; settings.dryrun=true; scan() end)
- button("Scan bags",495,-249,110,function() scan() end)
- label("Item / quantity",24,-310,"GameFontNormalSmall"); label("Max slot",280,-310,"GameFontNormalSmall"); label("Raw now",375,-310,"GameFontNormalSmall")
+ label("VanillaSmartLoot 0.5.0",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
+ local tabs,tabButtons={},{}; local activeTab="Cleanup"; local selectTab
+ for i,name in ipairs({"Cleanup","Filters","Lists","Advanced"}) do
+  local key=name; tabButtons[key]=button(key,20+(i-1)*150,-42,145,function() selectTab(key) end)
+  local tab=CreateFrame("Frame",nil,panel); tab:SetPoint("TOPLEFT",panel,"TOPLEFT",0,-76); tab:SetWidth(630); tab:SetHeight(328); tabs[key]=tab; tab:Hide()
+ end
+ parent=tabs.Cleanup
+ local cleanupButton=button("",22,-8,165,cycleCleanup)
+ check("dryrun","Auto dry run",196,-8)
+ local statusText=label("",375,-15,"GameFontHighlightSmall"); guiStatusText=statusText
+ local bulk=button("Delete All",380,-65,110,deleteAll)
+ button("Stop",495,-65,110,function() cancelCleanup(); settings.cleanup="manual"; settings.dryrun=true; scan() end)
+ button("Scan bags",22,-65,110,function() scan() end)
+ label("Min stack (silver)",22,-40,"GameFontHighlightSmall")
+ local edit=CreateFrame("EditBox","VSLPriceInput",parent,"InputBoxTemplate"); edit:SetWidth(66); edit:SetHeight(22); edit:SetPoint("TOPLEFT",parent,"TOPLEFT",145,-33); edit:SetAutoFocus(false); edit:SetMaxLetters(9)
+ local editing=false
+ local function applyPrice() local n=tonumber(edit:GetText()); if n and n>=0 and n<=1000000 then settings.threshold=math.floor(n*100+0.5); cancelCleanup(); editing=false; edit:ClearFocus(); scan() else say("Enter a valid silver amount.") end end
+ edit:SetScript("OnEditFocusGained",function() editing=true end); edit:SetScript("OnEditFocusLost",function() editing=false end)
+ edit:SetScript("OnEnterPressed",applyPrice); edit:SetScript("OnEscapePressed",function() editing=false; edit:ClearFocus(); refresh() end)
+ button("Apply",218,-33,65,applyPrice)
+ label("Item / quantity",24,-115,"GameFontNormalSmall"); label("Max slot",280,-115,"GameFontNormalSmall"); label("Raw now",375,-115,"GameFontNormalSmall")
  local rows={}
  for i=1,5 do
-  local y=-329-(i-1)*25; local row={}; local idx=i
+  local y=-134-(i-1)*25; local row={}; local idx=i
   row.name=label("",24,y-5,"GameFontHighlightSmall"); row.name:SetWidth(245); row.name:SetJustifyH("LEFT")
   row.total=label("",280,y-5,"GameFontHighlightSmall"); row.actual=label("",375,y-5,"GameFontHighlightSmall")
   row.del=button("Delete",520,y,85,function() deleteCandidate(candidates[(page-1)*5+idx]) end)
   row.protect=button("Keep",455,y,62,function() local c=candidates[(page-1)*5+idx]; if c then settings.keep[itemID(c.link)]=true; cancelCleanup(); scan() end end)
-  local hover=CreateFrame("Button",nil,panel); hover:SetWidth(245); hover:SetHeight(23); hover:SetPoint("TOPLEFT",panel,"TOPLEFT",24,y)
+  local hover=CreateFrame("Button",nil,parent); hover:SetWidth(245); hover:SetHeight(23); hover:SetPoint("TOPLEFT",parent,"TOPLEFT",24,y)
   hover:SetScript("OnEnter",function() local c=candidates[(page-1)*5+idx]; if c then GameTooltip:SetOwner(hover,"ANCHOR_RIGHT"); local _,_,hyper=string.find(c.link,"|H([^|]+)|h"); GameTooltip:SetHyperlink(hyper or c.link); GameTooltip:Show() end end)
   hover:SetScript("OnLeave",function() GameTooltip:Hide() end); row.hover=hover; rows[i]=row
  end
- local info=label("",24,-484,"GameFontHighlightSmall")
- local prev=button("<",460,-478,32,function() if page>1 then page=page-1; pending=nil; refresh() end end)
- local nxt=button(">",570,-478,32,function() if page*5<table.getn(candidates) then page=page+1; pending=nil; refresh() end end)
- local pageText=label("",502,-484,"GameFontHighlightSmall")
- local statText=label("",24,-516,"GameFontHighlightSmall")
- button("Whitelist",495,-507,110,function() say("Whitelist:"); local n=0; for id in pairs(settings.keep) do local name=GetItemInfo(id); say(tostring(id).." - "..(name or "unknown")); n=n+1 end; say(n.." protected ID(s).") end)
- label("Whitelist item ID",24,-554,"GameFontHighlightSmall")
- local white=CreateFrame("EditBox","VSLWhitelistInput",panel,"InputBoxTemplate"); white:SetWidth(90); white:SetHeight(22); white:SetPoint("TOPLEFT",panel,"TOPLEFT",130,-547); white:SetAutoFocus(false); white:SetMaxLetters(12)
- local function changeKeep(keep) local id=tonumber(white:GetText()); if id and id>0 and id==math.floor(id) then if keep then settings.keep[id]=true else settings.keep[id]=nil end; cancelCleanup(); white:ClearFocus(); say((keep and "Protected " or "Unprotected ")..id); scan() else say("Enter a valid item ID.") end end
- button("Protect",230,-547,90,function() changeKeep(true) end); button("Remove",327,-547,90,function() changeKeep(false) end)
- label("/vsl keep <link> also works",432,-554,"GameFontHighlightSmall")
+
+ local info=label("",24,-270,"GameFontHighlightSmall")
+ local prev=button("<",460,-264,32,function() if page>1 then page=page-1; pending=nil; refresh() end end)
+ local nxt=button(">",570,-264,32,function() if page*5<table.getn(candidates) then page=page+1; pending=nil; refresh() end end)
+ local pageText=label("",502,-270,"GameFontHighlightSmall")
+ local statText=label("",24,-302,"GameFontHighlightSmall")
+ parent=tabs.Filters
+ label("VALUE FILTER / PROTECTIONS",22,-12)
+ local val=button("",22,-40,155,function() if settings.valuation=="density" then settings.valuation="yield" elseif settings.valuation=="yield" then settings.valuation="raw" else settings.valuation="density" end; cancelCleanup(); scan() end)
+ button("Cloth values",187,-40,135,clothValues)
+ check("green","Protect green",22,-82); check("blue","Protect blue",220,-82); check("epic","Protect epic+",420,-82)
+ check("clothkeep","Keep all cloth",22,-112); check("soulbound","Protect soulbound",220,-112); check("recipes","Protect recipes",420,-112)
+ label("Quest, keys, bags, Hearthstone and unknown prices are always protected.",24,-160,"GameFontHighlightSmall")
+ label("Whitelist and enabled protections override blacklist.",24,-180,"GameFontHighlightSmall")
+ label("Density: best full stack of cloth or resulting bandages.",24,-220,"GameFontHighlightSmall")
+ label("Yield: best revenue from one stack of cloth. Raw: vendor price only.",24,-240,"GameFontHighlightSmall")
+ parent=tabs.Lists
+ local listMode="keep"; local listPage=1; local listEntries={}; local listRows={}; local listRefresh
+ local function chooseList(key) listMode=key; listPage=1; listRefresh() end
+ local keepTab=button("Always keep",22,-8,145,function() chooseList("keep") end)
+ local discardTab=button("Always discard",175,-8,145,function() chooseList("discard") end)
+ label("Item ID or link",24,-48,"GameFontHighlightSmall")
+ local input=CreateFrame("EditBox","VSLWhitelistInput",parent,"InputBoxTemplate"); input:SetWidth(260); input:SetHeight(22); input:SetPoint("TOPLEFT",parent,"TOPLEFT",130,-42); input:SetAutoFocus(false); input:SetMaxLetters(255)
+ local function addList()
+  local text=input:GetText(); local id=itemID(text) or tonumber(text)
+  if not id or id<=0 or id~=math.floor(id) then say("Enter a valid item ID or link."); return end
+  local list=listMode=="keep" and settings.keep or settings.discard
+  list[id]=true; cancelCleanup(); input:SetText(""); input:ClearFocus(); scan()
+ end
+ button("Add",400,-42,85,addList); input:SetScript("OnEnterPressed",addList); input:SetScript("OnEscapePressed",function() input:ClearFocus() end)
+ label("Item / cached name",24,-82,"GameFontNormalSmall"); label("ID",360,-82,"GameFontNormalSmall")
+ for i=1,6 do
+  local idx=i; local y=-99-(i-1)*25; local r={}
+  r.name=label("",24,y-5,"GameFontHighlightSmall"); r.name:SetWidth(320); r.name:SetJustifyH("LEFT")
+  r.id=label("",360,y-5,"GameFontHighlightSmall")
+  r.remove=button("Remove",500,y,105,function() local id=listEntries[(listPage-1)*6+idx]; if id then local list=listMode=="keep" and settings.keep or settings.discard; list[id]=nil; cancelCleanup(); scan() end end)
+  listRows[i]=r
+ end
+ local listInfo=label("",24,-265,"GameFontHighlightSmall")
+ local listPrev=button("<",460,-259,32,function() if listPage>1 then listPage=listPage-1; listRefresh() end end)
+ local listNext=button(">",570,-259,32,function() if listPage*6<table.getn(listEntries) then listPage=listPage+1; listRefresh() end end)
+ local listPageText=label("",500,-265,"GameFontHighlightSmall")
+ label("Blacklist never overrides protection or whitelist; applies within selected cleanup mode.",24,-299,"GameFontHighlightSmall")
+ listRefresh=function()
+  listEntries={}; local list=listMode=="keep" and settings.keep or settings.discard
+  for id,enabled in pairs(list) do if enabled then table.insert(listEntries,id) end end; table.sort(listEntries)
+  local n=table.getn(listEntries); local max=math.max(1,math.ceil(n/6)); if listPage>max then listPage=max end
+  for i=1,6 do local r=listRows[i]; local id=listEntries[(listPage-1)*6+i]
+   if id then local name=GetItemInfo(id); r.name:SetText((name or "Unknown / uncached item")..(listMode=="discard" and settings.keep[id] and " (whitelisted)" or "")); r.id:SetText(tostring(id)); r.remove:Show()
+   else r.name:SetText(""); r.id:SetText(""); r.remove:Hide() end
+  end
+  if listMode=="keep" then keepTab:Disable(); discardTab:Enable() else keepTab:Enable(); discardTab:Disable() end
+  listInfo:SetText(n.." item ID(s)"); listPageText:SetText(listPage.." / "..max)
+  if listPage>1 then listPrev:Enable() else listPrev:Disable() end; if listPage<max then listNext:Enable() else listNext:Disable() end
+ end
+ parent=tabs.Advanced
+ label("EXPERIMENTAL SELECTIVE LOOT",22,-12)
+ local mode=button("",22,-40,140,function() if settings.mode=="off" then settings.mode="value" elseif settings.mode=="value" then settings.mode="cloth" else settings.mode="off" end; cancelCleanup(); scan() end)
+ check("auto","Enable selective autoloot",190,-40); check("allowgroup","Allow party / raid",22,-70); check("shift","Run only on Shift + loot",190,-70)
+ button("Loot filtered",460,-40,145,function() loot(true,true) end)
+ label("Not working on Microbot in previous tests. Use native autoloot + Cleanup.",24,-108,"GameFontHighlightSmall")
+ label("NOTIFICATIONS / DISPLAY",22,-148)
+ check("notify","Notify deletions",22,-175); check("debug","Debug loot",220,-175); check("cleanupdebug","Debug cleanup",420,-175)
+ check("minimap","Show minimap button",22,-205); check("indicator","Show status indicator",220,-205)
+ label("Dry run is re-enabled on login/reload and when changing cleanup mode.",24,-254,"GameFontHighlightSmall")
  refresh=function()
   if not settings then return end
   cleanupButton:SetText(cleanupModes[settings.cleanup] or "Manual"); bulk:SetText(bulkPending and "CONFIRM ALL" or "Delete All"); statText:SetText("Session: "..stats.stacks.." stacks / "..stats.items.." items / "..money(stats.copper).." deleted")
-  mode:SetText("Mode: "..settings.mode); val:SetText("Cloth: "..settings.valuation); edit:SetText(tostring(settings.threshold/100))
+  local st,r,g,b=cleanupStatus(); statusText:SetText(st); statusText:SetTextColor(r,g,b)
+  mode:SetText("Mode: "..settings.mode); val:SetText("Cloth: "..settings.valuation); if not editing then edit:SetText(tostring(settings.threshold/100)) end
   for key,b in pairs(checks) do if settings[key] then b:SetChecked(1) else b:SetChecked(0) end end
   local n=table.getn(candidates); local max=math.max(1,math.ceil(n/5)); if page>max then page=max end
   for i=1,5 do local row=rows[i]; local c=candidates[(page-1)*5+i]
-   if c then local name=GetItemInfo(itemID(c.link)); local _,_,hex=string.find(c.link,"(|c%x%x%x%x%x%x%x%x)"); row.name:SetText((hex or "")..(name or c.link).."|r x"..c.count.." ["..c.bag..":"..c.slot.."]"); row.total:SetText(money(c.total)); row.actual:SetText(money(c.actual)); row.del:SetText(same(pending,c) and "CONFIRM" or "Delete"); row.del:Show(); row.protect:Show(); row.hover:Show()
+   if c then local name=GetItemInfo(itemID(c.link)); local _,_,hex=string.find(c.link,"(|c%x%x%x%x%x%x%x%x)"); row.name:SetText((settings.discard[itemID(c.link)] and "[D] " or "")..(hex or "")..(name or c.link).."|r x"..c.count.." ["..c.bag..":"..c.slot.."]"); row.total:SetText(money(c.total)); row.actual:SetText(money(c.actual)); row.del:SetText(same(pending,c) and "CONFIRM" or "Delete"); row.del:Show(); row.protect:Show(); row.hover:Show()
    else row.name:SetText(""); row.total:SetText(""); row.actual:SetText(""); row.del:Hide(); row.protect:Hide(); row.hover:Hide() end
   end
-  info:SetText(bulkPending and "Confirm Delete All; deletion is permanent." or pending and "Confirm selected stack; deletion is permanent." or (n.." candidate stack(s) below threshold")); pageText:SetText(page.." / "..max)
+  info:SetText(bulkPending and "Confirm Delete All; deletion is permanent." or pending and "Confirm selected stack; deletion is permanent." or (n.." candidate stack(s) - value / blacklist")); pageText:SetText(page.." / "..max)
   if page>1 then prev:Enable() else prev:Disable() end; if page<max then nxt:Enable() else nxt:Disable() end
+  listRefresh(); if refreshIndicator then refreshIndicator() end
  end
- panel:SetScript("OnHide",function() pending=nil; bulkPending=nil end); panel:Hide()
+ selectTab=function(key)
+  activeTab=key; pending=nil; bulkPending=nil; editing=false; edit:ClearFocus(); input:ClearFocus()
+  for name,tab in pairs(tabs) do if name==activeTab then tab:Show(); tabButtons[name]:Disable() else tab:Hide(); tabButtons[name]:Enable() end end
+  refresh()
+ end
+ panel:SetScript("OnHide",function() pending=nil; bulkPending=nil; editing=false; edit:ClearFocus(); input:ClearFocus() end)
+ selectTab("Cleanup"); panel:Hide()
 end
 local function showGUI() if not panel then makeGUI() end; if panel:IsShown() then panel:Hide() else scan(); panel:Show() end end
+createIndicator=function()
+ if minimapButton then refreshIndicator(); return end
+ local host=Minimap or UIParent
+ minimapButton=CreateFrame("Button","VSLMinimapButton",host); minimapButton:SetWidth(32); minimapButton:SetHeight(32); minimapButton:SetPoint("TOPLEFT",host,"TOPLEFT",-5,5); minimapButton:SetFrameStrata("MEDIUM")
+ minimapButton:SetNormalTexture("Interface\\Icons\\INV_Misc_Coin_01"); minimapButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square","ADD")
+ minimapButton:SetScript("OnClick",showGUI)
+ minimapButton:SetScript("OnEnter",function() GameTooltip:SetOwner(minimapButton,"ANCHOR_LEFT"); GameTooltip:SetText("VanillaSmartLoot"); local st=cleanupStatus(); GameTooltip:AddLine(st.." - "..(cleanupModes[settings.cleanup] or "Manual")); GameTooltip:AddLine("Threshold: "..money(settings.threshold)); GameTooltip:AddLine("Click to open settings"); GameTooltip:Show() end)
+ minimapButton:SetScript("OnLeave",function() GameTooltip:Hide() end)
+ local indicator=CreateFrame("Frame","VSLStatusIndicator",UIParent); indicator:SetWidth(220); indicator:SetHeight(20); indicator:SetPoint("TOP",host,"BOTTOM",0,-4); indicator:SetFrameStrata("MEDIUM")
+ local label=indicator:CreateFontString(nil,"OVERLAY","GameFontNormalSmall"); label:SetPoint("CENTER",indicator,"CENTER",0,0)
+ local last
+ refreshIndicator=function()
+  local st,r,g,b=cleanupStatus(); local text="VSL: "..st.." - "..(cleanupModes[settings.cleanup] or "Manual")
+  local key=text..tostring(settings.minimap)..tostring(settings.indicator)
+  if last==key then return end; last=key
+  if settings.minimap then minimapButton:Show() else minimapButton:Hide() end
+  if settings.indicator then indicator:Show() else indicator:Hide() end
+  label:SetText(text); label:SetTextColor(r,g,b); if guiStatusText then guiStatusText:SetText(st); guiStatusText:SetTextColor(r,g,b) end
+ end
+ refreshIndicator()
+end
 local f=CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("LOOT_OPENED"); f:RegisterEvent("BAG_UPDATE"); f:RegisterEvent("LOOT_SLOT_CLEARED"); f:RegisterEvent("LOOT_CLOSED"); f:RegisterEvent("LOOT_BIND_CONFIRM"); f:RegisterEvent("CHAT_MSG_LOOT")
 f:SetScript("OnUpdate",function() cleanupTick() end)
 f:SetScript("OnEvent",function()
  if event=="PLAYER_LOGIN" then
   VSLSettings=VSLSettings or {}; settings=VSLSettings; settings.mode=settings.mode or "off"; settings.threshold=settings.threshold or 5000; settings.keep=settings.keep or {}
-  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
-  if settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
-  settings.version="0.4.3"
+  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
+  if settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
+  settings.version="0.5.0"
+  settings.discard=settings.discard or {}
+  if settings.cleanupdebug==nil then settings.cleanupdebug=settings.debug and true or false end
+  if settings.notify==nil then settings.notify=true end
+  if settings.minimap==nil then settings.minimap=true end
+  if settings.indicator==nil then settings.indicator=true end
   if settings.soulbound==nil then settings.soulbound=true end
   if settings.recipes==nil then settings.recipes=true end
   settings.cleanup=cleanupModes[settings.cleanup] and settings.cleanup or "manual"
@@ -359,6 +452,8 @@ f:SetScript("OnEvent",function()
   if settings.debug==nil then settings.debug=false end
   if settings.allowgroup==nil then settings.allowgroup=false end
   if settings.clothkeep==nil then settings.clothkeep=false end
+  if createIndicator then createIndicator() end
+  if refresh then refresh() end
   say("Loaded. /vsl opens settings.")
  elseif settings and event=="LOOT_OPENED" then
   lootOpen=true
@@ -381,18 +476,21 @@ SlashCmdList["VANILLASMARTLOOT"]=function(msg)
  local a,b,cmd,rest=string.find(msg or "","^%s*(%S+)%s*(.-)%s*$"); cmd=cmd and string.lower(cmd) or ""; rest=rest or ""
  if cmd=="" or cmd=="gui" then showGUI(); return
  elseif cmd=="cloth" or cmd=="value" or cmd=="off" then settings.mode=cmd
- elseif (cmd=="auto" or cmd=="clothkeep" or cmd=="green" or cmd=="blue" or cmd=="epic" or cmd=="soulbound" or cmd=="recipes" or cmd=="shift" or cmd=="allowgroup" or cmd=="debug") and (rest=="on" or rest=="off") then settings[cmd]=(rest=="on")
+ elseif (cmd=="auto" or cmd=="clothkeep" or cmd=="green" or cmd=="blue" or cmd=="epic" or cmd=="soulbound" or cmd=="recipes" or cmd=="shift" or cmd=="allowgroup" or cmd=="debug" or cmd=="cleanupdebug" or cmd=="notify" or cmd=="minimap" or cmd=="indicator") and (rest=="on" or rest=="off") then settings[cmd]=(rest=="on")
  elseif cmd=="valuation" and (rest=="raw" or rest=="yield" or rest=="density") then settings.valuation=rest
  elseif cmd=="bandages" and (rest=="on" or rest=="off") then settings.valuation=rest=="on" and "density" or "raw"
  elseif cmd=="clothvalues" then clothValues(); return
  elseif cmd=="price" and tonumber(rest) and tonumber(rest)>=0 and tonumber(rest)<=1000000 then settings.threshold=math.floor(tonumber(rest)*100+0.5)
- elseif cmd=="keep" or cmd=="unkeep" then local id=itemID(rest) or tonumber(rest); if id then if cmd=="keep" then settings.keep[id]=true else settings.keep[id]=nil end; say(cmd.." "..id) end
+ elseif cmd=="keep" or cmd=="unkeep" or cmd=="discard" or cmd=="undiscard" then local id=itemID(rest) or tonumber(rest); if id and id>0 and id==math.floor(id) then local list=(cmd=="keep" or cmd=="unkeep") and settings.keep or settings.discard; if cmd=="keep" or cmd=="discard" then list[id]=true else list[id]=nil end; say(cmd.." "..id) else say("Enter a valid item ID or link."); return end
  elseif cmd=="cleanup" and cleanupModes[rest] then cancelCleanup(); settings.cleanup=rest; settings.dryrun=true
  elseif cmd=="dryrun" and (rest=="on" or rest=="off") then cancelCleanup(); settings.dryrun=rest=="on"
  elseif cmd=="stop" then cancelCleanup(); settings.cleanup="manual"; settings.dryrun=true
  elseif cmd=="preview" then scan(true); return
  elseif cmd=="loot" then loot(true,true); return
  elseif cmd=="lootpreview" then loot(false,true); return
- else status(); say("/vsl [gui|off|value|cloth|auto on/off|shift on/off|allowgroup on/off|debug on/off|price N|valuation raw/yield/density|green on/off|soulbound on/off|recipes on/off|preview|loot|lootpreview|cleanup manual/new/full/all|dryrun on/off|stop|keep ID|unkeep ID]"); return end
- cancelCleanup(); if panel and panel:IsShown() then scan() end; status()
+ else status(); say("/vsl [gui|off|value|cloth|auto on/off|shift on/off|allowgroup on/off|debug on/off|price N|valuation raw/yield/density|green on/off|soulbound on/off|recipes on/off|preview|loot|lootpreview|cleanup manual/new/full/all|dryrun on/off|stop|keep ID|unkeep ID|discard ID|undiscard ID|cleanupdebug on/off|notify on/off|minimap on/off|indicator on/off]"); return end
+ if cmd=="debug" or cmd=="cleanupdebug" or cmd=="notify" or cmd=="minimap" or cmd=="indicator" then
+  if refresh then refresh() end
+ else cancelCleanup(); if panel and panel:IsShown() then scan() end end
+ if refreshIndicator then refreshIndicator() end; status()
 end
