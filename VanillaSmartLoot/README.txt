@@ -1,6 +1,6 @@
-VanillaSmartLoot 0.3.2 - WoW Vanilla 1.12.1
+VanillaSmartLoot 0.4.0 - WoW Vanilla 1.12.1
 Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
-/vsl opens the configuration panel. Existing threshold, mode and whitelist are retained.
+/vsl opens the configuration panel. Existing threshold and whitelist are retained; see upgrade notes.
 On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
 In Cloth mode green+ is always selected by design; quality toggles apply to value mode
 and inventory cleanup. Cleanup is available even when loot mode is Off.
@@ -17,7 +17,7 @@ value of normal/heavy bandages; Yield uses equal quantities of input cloth; Raw 
 Bandage valuation assumes recipes are learned and ignores crafting time and AH prices.
 Scan bags lists below-threshold stacks, lowest potential first; Raw now = immediate vendor price.
 Delete requires two clicks on the same row; item and count are rechecked, and occupied cursor blocks deletion.
-Any client delete confirmation must be handled manually. No automatic inventory deletion or selling.
+Any client delete confirmation must be handled manually. No automatic selling.
 Always protect quest/key/recipe/container types, hearthstone, unknown/zero vendor values and whitelist.
 Old API cannot recognize every quest starter, useful reagent, custom item, or soulbound item.
 Use caution; whitelist valuable or useful items. Vendor data may differ from your server.
@@ -32,4 +32,34 @@ See LICENSE.txt. English item type strings assumed. Tested syntax and mocked API
 0.3.2: Debug loot checkbox, /vsl debug on/off, /vsl lootpreview (read-only),
 Loot filtered button. Manual loot prints slot diagnostics even with debug off.
 Debug tracks loot events and calls; a call does not confirm actual collection.
-No automatic inventory deletion. Existing 0.3.1 settings retained.
+Historical 0.3.2 release had no automatic inventory deletion.
+
+0.4.0 - Inventory cleanup
+On upgrade, selective loot is switched off and cleanup starts in Manual. Existing
+price, valuation, protections and whitelist are retained. The client's normal right
+click autoloot remains unchanged. /vsl opens the GUI.
+Cycle the cleanup mode button: Manual -> New loot only -> Bags full -> Entire inventory.
+Auto dry run is ON after login/reload and every mode change. Uncheck it explicitly to
+arm automatic deletion. It applies ONLY to automatic cleanup, not Delete or Delete All.
+Automatic cleanup is evaluated 0.8 seconds after LOOT_CLOSED, not at every bag change.
+New loot only requires an English self-loot CHAT_MSG_LOOT message, an item ID absent
+from all bags at LOOT_OPENED, and the exact quantity received in the inventory. It
+conservatively skips all items of an ID already present, including merged/new stacks.
+If native autoloot delivers items before LOOT_OPENED or no matching chat message
+is emitted, no such item is automatically removed. Keep debug on for testing.
+Bags full: when all normal scanned slots (bags 0-4) are occupied, discard at most
+one eligible stack per completed loot window, lowest potential value first.
+Does not distinguish special bag types or replace an item still on the corpse.
+Entire inventory: all below-threshold eligible stacks after a completed loot window;
+may remove preexisting consumables/materials/equipment. Use with extreme caution.
+Delete All: two clicks, snapshot and total value logged to chat; each candidate
+revalidated before deletion. A changed inventory/cursor or unconfirmed deletion
+stops the queue. Client confirmation prompts are not bypassed. Stop switches to
+Manual and cancels pending operations; cannot undo a deletion already requested.
+Automatic/bulk cleanup is blocked in combat and while merchant/trade/bank frames
+are open. Session statistics count only observed inventory decreases with an empty
+cursor, reset on reload. Keep protects an item ID from the candidate row. Whitelist
+button lists protected IDs in chat; use Remove or /vsl unkeep ID to edit.
+Commands: /vsl cleanup manual|new|full|all, /vsl dryrun on|off, /vsl stop.
+New functionality tested with simulated game APIs and Lua 5.3 (Vanilla-compatible
+syntax); actual Microbot event ordering and automatic deletion need in-game testing.
