@@ -2,11 +2,13 @@
 
 Reconstructed from the original versioned ZIP files and development notes. Live test status is distinguished from mocked API tests.
 
-## v0.5.1 — development / in-game validation pending
+## v0.5.1 — validated on Microbot (2026-12-05)
 - Add manual actual-stack value filter without changing automatic maximum-stack valuation.
 - Scroll protections: rank IV only (default), all ranks, off. Optional lockbox protection, off by default.
 - Movable status indicator, saved GUI/indicator positions, improved opacity.
-- Regression suite recovered; Bags Full remains unvalidated in-game.
+- Regression suite: 82 simulated checks passed; GitHub CI and release packaging succeeded.
+- In-game checklist completed: manual actual-stack valuation and deletion, independent automatic valuation, scroll/lockbox protections and persistence, movable GUI/status indicator and saved positions, reset of actual-stack valuation, and normal Bags Full scenarios.
+- Remaining limitations: specialist bags are not distinguished; combat/capacity-change edge case not explicitly reconfirmed in this live checklist. Selective loot remains experimental and did not work on Microbot.
 
 ## v0.5.0
 - Tabbed Cleanup, Filters, Lists, Advanced GUI; minimap icon and status indicator.
@@ -44,7 +46,7 @@ Reconstructed from the original versioned ZIP files and development notes. Live 
 - Initial selective loot and inventory preview prototype; vendor database stub.
 
 ## Planned
-- Validate Bags Full in Microbot, including full inventory and protection handling.
+- Reduce the status indicator to minimap-label dimensions (v0.5.2, #4).
 - Add optional food/bandage/profession tool protection, elixir protection (default on) and potion rank options.
 - Farming profiles and persistent statistics.
 - Do not depend on other addons' recipe-known status; that feature was explicitly excluded.
