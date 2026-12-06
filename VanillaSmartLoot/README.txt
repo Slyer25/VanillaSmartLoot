@@ -1,4 +1,4 @@
-VanillaSmartLoot 0.5.2 - WoW Vanilla 1.12.1
+VanillaSmartLoot 0.5.3 - WoW Vanilla 1.12.1
 Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
 /vsl opens the configuration panel. Existing threshold and whitelist are retained; see upgrade notes.
 On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
@@ -18,7 +18,7 @@ Bandage valuation assumes recipes are learned and ignores crafting time and AH p
 Scan bags lists below-threshold stacks, lowest potential first; Raw now = immediate vendor price.
 Delete requires two clicks on the same row; item and count are rechecked, and occupied cursor blocks deletion.
 Any client delete confirmation must be handled manually. No automatic selling.
-Always protect quest/key/container types, hearthstone, unknown/zero vendor values and whitelist.
+Normally protect quest/key/container types, hearthstone, unknown/zero vendor values and whitelist. See 0.5.3 explicit discard exceptions below.
 Recipes are protected by default; toggle Protect recipes or /vsl recipes on/off.
 Other protections (rarity, soulbound, whitelist, unknown values) still apply.
 Old API cannot recognize every quest starter, useful reagent or custom item.
@@ -124,3 +124,11 @@ MAN = Manual, DRY = dry run, AUTO = armed, PAUSE = combat pause. Hover for
 full status, cleanup mode, auto dry run, threshold, filter and cloth valuation.
 Existing positions and settings are retained; dry run rearms as before.
 No cleanup or item protection logic changed.
+
+0.5.3: Always discard now overrides generic inventory protections (Soulbound,
+rarity, recipes, scrolls, lockboxes, quest/key types and unknown vendor prices).
+Whitelist, Hearthstone, containers and unreadable item metadata still win.
+Explicit discard candidates are sorted first. Unpriced stacks display N/A;
+known vendor totals exclude them and report their count separately.
+All cleanup modes, confirmations and final safety checks remain unchanged.
+Existing blacklist entries are retained; review them before arming auto cleanup.

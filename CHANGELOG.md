@@ -2,6 +2,12 @@
 
 Reconstructed from the original versioned ZIP files and development notes. Live test status is distinguished from mocked API tests.
 
+## v0.5.3 — development / validation pending
+- Always discard overrides generic protections and missing vendor prices, including quest beacons (8623) and Relic Coffer Keys (11078).
+- Whitelist, Hearthstone, containers and unreadable metadata remain protected. Existing scope, confirmation, dry run and final checks remain.
+- Prioritize explicit discard; display N/A for unpriced stacks and count them separately from known vendor totals.
+- Preserve settings and warn on upgrade when a blacklist exists; update UI and regression tests.
+
 ## v0.5.2 — validated on Microbot (2026-12-06)
 - Compact status indicator: 14 UI units high, 9pt font, width fitted to the short status text (MAN, DRY, AUTO, PAUSE).
 - Detailed tooltip updates on status, cleanup mode, threshold, dry run and filter changes.

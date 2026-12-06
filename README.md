@@ -2,7 +2,7 @@
 
 Smart inventory management for the original World of Warcraft Vanilla 1.12.1 client (Interface 11200). Developed and tested with the Microbot server's native autoloot.
 
-**Current validated version:** v0.5.2 (Microbot, 2026-12-06). **Previous validated version:** v0.5.1 (Microbot, 2026-12-05). **Previously validated baseline:** v0.4.3. See [CHANGELOG](CHANGELOG.md) for historical snapshots and test status.
+**Development version:** v0.5.3 (live validation pending). **Current validated version:** v0.5.2 (Microbot, 2026-12-06). **Previous validated version:** v0.5.1 (Microbot, 2026-12-05). **Previously validated baseline:** v0.4.3. See [CHANGELOG](CHANGELOG.md) for historical snapshots and test status.
 
 ## Installation
 
@@ -19,7 +19,7 @@ Download the addon ZIP from [Releases](https://github.com/Slyer25/VanillaSmartLo
 
 ## Safety and compatibility
 
-**Deletion is irreversible.** Start in Manual or Dry Run and review candidates. Auto dry run resets at login/reload and on mode changes; it does not prevent confirmed manual Delete or Delete All. Enabled protections and whitelist override blacklist. Unknown prices are protected, but the vendor database may differ from your server. Actual stack value is manual-only; automatic cleanup always uses potential maximum stack value.
+**Deletion is irreversible.** Start in Manual or Dry Run and review candidates. Auto dry run resets at login/reload and on mode changes; it does not prevent confirmed manual Delete or Delete All. Whitelist, Hearthstone, containers and unreadable item metadata override blacklist. Explicit Always discard entries override generic protections (including Soulbound, quests, keys, rarity and missing vendor prices); they are prioritized among candidates. Non-blacklisted unpriced items remain protected. Unpriced explicit discards show N/A and are counted separately from known vendor totals. Review your existing blacklist before arming auto cleanup after upgrading. The vendor database may differ from your server. Actual stack value is manual-only; automatic cleanup always uses potential maximum stack value.
 
 New Loot Only conservatively skips preexisting item IDs. English self-loot messages are required for new-loot identification. Bags Full has passed normal-bag in-game checks (free slots, freeing one slot when full, whitelist and protections). Specialist bags are not distinguished; the combat/capacity-change edge case has not been explicitly reconfirmed in the latest live checklist. Selective loot is experimental and did not work on Microbot; use native autoloot with cleanup. No modification of the executable or automation of loot rolls is provided.
 

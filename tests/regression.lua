@@ -91,7 +91,7 @@ bag={}; combat=true; loot(117,1,1); bag[1][2]=2; combat=false; tick(5); assert(b
 bag={}; combat=true; loot(117,1,1); cmd('stop'); combat=false; tick(5); assert(bag[1]); pass('Stop cancels paused queue')
 cmd('cleanup all'); cmd('dryrun off'); bag={}; combat=true; loot(117,1,1); combat=false; tick(5); assert(not bag[1]); pass('entire inventory resumes after combat')
 cmd('cleanup full'); cmd('dryrun off'); combat=true; bag={{117,1},{117,1},{117,1}}; loot(117,1,4); bag[4]=nil; combat=false; tick(5); assert(bag[1] and bag[2] and bag[3]); pass('bags full rechecks free slots after combat')
-VSLSettings.version='0.4.0'; VSLSettings.cleanup='new'; VSLSettings.threshold=10000; VSLSettings.keep[117]=true; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.2' and VSLSettings.cleanup=='new' and VSLSettings.threshold==10000 and VSLSettings.keep[117] and VSLSettings.dryrun); pass('0.4.0 migration preserves mode threshold whitelist and rearms dry run')
+VSLSettings.version='0.4.0'; VSLSettings.cleanup='new'; VSLSettings.threshold=10000; VSLSettings.keep[117]=true; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.3' and VSLSettings.cleanup=='new' and VSLSettings.threshold==10000 and VSLSettings.keep[117] and VSLSettings.dryrun); pass('0.4.0 migration preserves mode threshold whitelist and rearms dry run')
 
 assert(VSLSettings.soulbound==true); pass('soulbound defaults on after migration')
 cmd('unkeep 117'); cmd('cleanup all'); cmd('dryrun off'); bag={{25,1,true},{25,1,false}}; loot(117,1,3); assert(bag[1] and not bag[2] and not bag[3]); pass('bound and unbound copies of same ID handled independently')
@@ -108,17 +108,17 @@ cmd('recipes off'); bag={}; loot(117,1,1); assert(not bag[1]); pass('unprotected
 bag={{117,1,true}}; loot(25,1,2); assert(bag[1] and not bag[2]); pass('soulbound protection overrides recipe setting')
 cmd('keep 117'); bag={}; loot(117,1,1); assert(bag[1]); cmd('unkeep 117'); pass('whitelist overrides recipe setting')
 cmd('cleanup manual'); cmd('price 50'); click('Delete All'); click('CONFIRM ALL'); tick(6); assert(not bag[1]); pass('recipe eligible for manual bulk cleanup')
-VSLSettings.version='0.4.2'; VSLSettings.recipes=nil; ev('PLAYER_LOGIN'); assert(VSLSettings.recipes and VSLSettings.version=='0.5.2' and VSLSettings.cleanup=='manual'); pass('v0.4.2 migration')
+VSLSettings.version='0.4.2'; VSLSettings.recipes=nil; ev('PLAYER_LOGIN'); assert(VSLSettings.recipes and VSLSettings.version=='0.5.3' and VSLSettings.cleanup=='manual'); pass('v0.4.2 migration')
 cmd('recipes off'); ev('PLAYER_LOGIN'); assert(VSLSettings.recipes==false and VSLSettings.dryrun); pass('recipe setting persists')
 assert(named.VSLCheckrecipes); named.VSLCheckrecipes:SetChecked(1); named.VSLCheckrecipes.scripts.OnClick(); assert(VSLSettings.recipes); pass('recipe GUI toggle')
 -- v0.5 additions
 cmd('stop'); cmd('price 0'); cmd('green off'); cmd('soulbound on'); cmd('recipes on'); cmd('discard 25'); bag={}; cmd('cleanup all'); cmd('dryrun off'); loot(25,1,1); assert(not bag[1]); pass('blacklist ignores threshold for eligible item')
 bag={}; cmd('keep 25'); loot(25,1,1); assert(bag[1]); cmd('unkeep 25'); pass('whitelist overrides blacklist')
-bag={}; cmd('green on'); loot(25,1,1); assert(bag[1]); cmd('green off'); pass('rarity overrides blacklist')
-bag={{25,1,true}}; loot(117,1,2); assert(bag[1]); pass('soulbound overrides blacklist')
-cmd('discard 117'); bag={}; loot(117,1,1); assert(bag[1]); pass('recipe protection overrides blacklist')
+bag={}; cmd('green on'); loot(25,1,1); assert(not bag[1]); cmd('green off'); pass('blacklist overrides rarity')
+bag={{25,1,true}}; loot(117,1,2); assert(not bag[1]); pass('blacklist overrides soulbound')
+cmd('discard 117'); bag={}; loot(117,1,1); assert(not bag[1]); pass('blacklist overrides recipe protection')
 cmd('discard 6948'); bag={}; loot(6948,1,1); assert(bag[1]); pass('hearthstone overrides blacklist')
-cmd('discard 999999'); bag={}; loot(999999,1,1); assert(bag[1]); pass('unknown price overrides blacklist')
+cmd('discard 999999'); bag={}; loot(999999,1,1); assert(not bag[1]); pass('blacklist overrides unknown price')
 cmd('cleanup new'); cmd('dryrun off'); bag={{25,1}}; ev('LOOT_OPENED'); bag[2]={25,1}; ev('CHAT_MSG_LOOT','You receive loot: '..link(25)..'.'); ev('LOOT_CLOSED'); tick(6); assert(bag[1] and bag[2]); pass('blacklist respects new-only scope')
 cmd('cleanup full'); cmd('dryrun off'); bag={}; loot(25,1,1); assert(bag[1]); pass('blacklist respects full-only scope')
 cmd('cleanup all'); cmd('dryrun on'); bag={}; loot(25,1,1); assert(bag[1]); pass('blacklist respects dry run')
@@ -134,7 +134,7 @@ click('Remove'); assert(not VSLSettings.keep[4337]); pass('whitelist GUI removal
 click('Always discard'); click('Remove'); assert(not VSLSettings.discard[25]); pass('blacklist GUI removal')
 click('Advanced'); assert(named.VSLCheckminimap and named.VSLCheckindicator and named.VSLChecknotify); cmd('minimap off'); assert(not named.VSLMinimapButton:IsShown()); cmd('minimap on'); assert(named.VSLMinimapButton:IsShown()); pass('minimap visibility')
 cmd('indicator off'); assert(not named.VSLStatusIndicator:IsShown()); cmd('indicator on'); assert(named.VSLStatusIndicator:IsShown()); pass('indicator visibility')
-VSLSettings.version='0.4.3'; VSLSettings.cleanup='new'; VSLSettings.threshold=8000; VSLSettings.soulbound=false; VSLSettings.recipes=false; VSLSettings.keep[4337]=true; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.2' and VSLSettings.cleanup=='new' and VSLSettings.threshold==8000 and VSLSettings.keep[4337] and VSLSettings.soulbound==false and VSLSettings.recipes==false and VSLSettings.dryrun); pass('0.4.3 migration preserves settings')
+VSLSettings.version='0.4.3'; VSLSettings.cleanup='new'; VSLSettings.threshold=8000; VSLSettings.soulbound=false; VSLSettings.recipes=false; VSLSettings.keep[4337]=true; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.3' and VSLSettings.cleanup=='new' and VSLSettings.threshold==8000 and VSLSettings.keep[4337] and VSLSettings.soulbound==false and VSLSettings.recipes==false and VSLSettings.dryrun); pass('0.4.3 migration preserves settings')
 VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.dryrun and VSLSettings.discard[4585] and VSLSettings.notify==false and VSLSettings.debug==true and VSLSettings.cleanupdebug==false and VSLSettings.minimap and VSLSettings.indicator); pass('0.5.0 settings persist and dry run rearms')
 -- v0.5.1 additions: use actual Vanilla stack sizes in the new fixtures.
 local prevInfo=GetItemInfo
@@ -157,7 +157,7 @@ cmd('stop'); bag={{10285,1}}; click('Delete All'); bag[1][2]=8; click('CONFIRM A
 cmd('actual on'); ev('PLAYER_LOGIN'); chat={}; cmd('preview'); assert(seen('0 candidate(s)') and named.VSLActualStack:GetChecked()==0); pass('actual mode resets on reload')
 assert(VSLSettings.scrolls=='max' and VSLSettings.lockboxes==false); pass('new protection defaults')
 cmd('price 80'); cmd('cleanup all'); cmd('dryrun off'); bag={{10305,1}}; loot(954,1,2); assert(bag[1] and not bag[2]); pass('rank IV retained and rank I discarded')
-cmd('discard 10305'); bag={}; loot(10305,1,1); assert(bag[1]); pass('scroll protection overrides blacklist')
+cmd('discard 10305'); bag={}; loot(10305,1,1); assert(not bag[1]); pass('blacklist overrides scroll protection')
 cmd('undiscard 10305'); cmd('scrolls all'); bag={}; loot(954,1,1); assert(bag[1]); pass('all scrolls protection')
 cmd('scrolls off'); bag={}; loot(10305,1,1); assert(not bag[1]); pass('scroll protection off')
 cmd('lockboxes off'); bag={}; loot(4636,1,1); assert(not bag[1]); pass('lockbox default value filtering')
@@ -174,5 +174,29 @@ cmd('cleanup full'); assert(indText:GetText()=='VSL: DRY' and tooltipHas('Cleanu
 cmd('dryrun off'); assert(indText:GetText()=='VSL: AUTO' and tooltipHas('Status: ACTIVE')); pass('compact active indicator')
 combat=true; tick(1); assert(indText:GetText()=='VSL: PAUSE' and ind.width==60 and tooltipHas('PAUSED (combat)')); combat=false; tick(1); assert(indText:GetText()=='VSL: AUTO'); pass('combat pause and resume indicator')
 ind.scripts.OnLeave(); assert(not GameTooltip:IsShown()); ind.scripts.OnEnter(); cmd('indicator off'); assert(not ind:IsShown() and not GameTooltip:IsShown()); cmd('indicator on'); assert(ind:IsShown() and not GameTooltip:IsShown()); pass('indicator hide clears tooltip')
-VSLSettings.version='0.5.1'; VSLSettings.cleanup='new'; VSLSettings.mode='value'; VSLSettings.valuation='yield'; VSLSettings.green=true; VSLSettings.threshold=12300; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.2' and VSLSettings.cleanup=='new' and VSLSettings.mode=='value' and VSLSettings.valuation=='yield' and VSLSettings.green and VSLSettings.threshold==12300 and VSLSettings.dryrun and VSLSettings.indicatorPosition.x==10 and VSLSettings.panelPosition.y==20); pass('0.5.1 upgrade preserves settings and positions')
-VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.2' and VSLSettings.mode=='value' and VSLSettings.cleanup=='new' and VSLSettings.valuation=='yield' and VSLSettings.green and VSLSettings.dryrun); pass('0.5.2 reload preserves settings and rearms dry run')
+VSLSettings.version='0.5.1'; VSLSettings.cleanup='new'; VSLSettings.mode='value'; VSLSettings.valuation='yield'; VSLSettings.green=true; VSLSettings.threshold=12300; VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.3' and VSLSettings.cleanup=='new' and VSLSettings.mode=='value' and VSLSettings.valuation=='yield' and VSLSettings.green and VSLSettings.threshold==12300 and VSLSettings.dryrun and VSLSettings.indicatorPosition.x==10 and VSLSettings.panelPosition.y==20); pass('0.5.1 upgrade preserves settings and positions')
+VSLSettings.dryrun=false; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.3' and VSLSettings.mode=='value' and VSLSettings.cleanup=='new' and VSLSettings.valuation=='yield' and VSLSettings.green and VSLSettings.dryrun); pass('0.5.2 reload preserves settings and rearms dry run')
+-- v0.5.3: explicit discard, unknown value and safety boundaries.
+local originalInfo=GetItemInfo
+function GetItemInfo(id)
+ if id==8623 then return 'OOX-17/TN Distress Beacon',link(id),2,1,'Quest','Quest',1 end
+ if id==11078 then return 'Relic Coffer Key',link(id),1,1,'Key','Key',20 end
+ if id==999998 then return 'Test Bag',link(id),1,1,'Container','Bag',1 end
+ if id==999997 then return nil end
+ return originalInfo(id)
+end
+cmd('stop'); cmd('price 0'); cmd('soulbound on'); cmd('green on'); cmd('recipes on'); cmd('lockboxes on')
+cmd('discard 8623'); cmd('discard 11078'); cmd('discard 999998'); cmd('discard 999997')
+bag={{8623,1,true},{11078,4},{999998,1},{999997,1}}; chat={}; cmd('preview')
+assert(seen('2 candidate(s)') and seen('N/A')); pass('beacon and coffer key eligible without vendor prices; bags and uncached items protected')
+click('Delete All'); assert(bag[1] and bag[2] and seen('2 unpriced stack(s)')); click('CONFIRM ALL'); tick(6)
+assert(not bag[1] and not bag[2] and bag[3] and bag[4]); pass('bulk removes unpriced explicit discard without arithmetic errors')
+cmd('keep 8623'); bag={{8623,1,true}}; chat={}; cmd('preview'); assert(seen('0 candidate(s)')); cmd('unkeep 8623'); pass('whitelist beats explicit discard')
+bag={{8623,1,true}}; cmd('price 0'); click('Delete'); click('CONFIRM'); tick(3); assert(not bag[1]); pass('manual single delete unpriced bound item')
+cmd('cleanup all'); cmd('dryrun on'); bag={}; chat={}; loot(8623,1,1); assert(bag[1] and seen('DRY RUN:') and seen('N/A')); pass('unpriced explicit discard respects dry run')
+cmd('dryrun off'); bag={}; loot(11078,4,1); assert(not bag[1]); pass('automatic explicit discard of coffer keys')
+cmd('cleanup full'); cmd('dryrun off'); bag={{117,1},{117,1},{117,1}}; loot(11078,4,4); assert(bag[1] and bag[2] and bag[3] and not bag[4]); pass('bags full prioritizes explicit discard')
+cmd('cleanup new'); cmd('dryrun off'); bag={{11078,2}}; ev('LOOT_OPENED'); bag[1][2]=4; ev('CHAT_MSG_LOOT','You receive loot: '..link(11078)..'x2.'); ev('LOOT_CLOSED'); tick(6); assert(bag[1][2]==4); pass('new-only protects existing explicit discard stack')
+cmd('stop'); bag={{8623,1,true}}; cmd('undiscard 8623'); chat={}; cmd('preview'); assert(seen('0 candidate(s)')); pass('removing explicit discard restores normal protection')
+cmd('discard 8623'); VSLSettings.version='0.5.2'; VSLSettings.dryrun=false; chat={}; ev('PLAYER_LOGIN'); assert(VSLSettings.version=='0.5.3' and VSLSettings.discard[8623] and VSLSettings.discard[11078] and VSLSettings.dryrun and seen('Review your blacklist')); pass('upgrade preserves blacklist and warns with dry run rearmed')
+cmd('cleanup manual'); cmd('actual on'); bag={{11078,4}}; chat={}; cmd('preview'); assert(seen('1 candidate(s)') and seen('N/A')); pass('manual actual mode includes unpriced blacklist')
