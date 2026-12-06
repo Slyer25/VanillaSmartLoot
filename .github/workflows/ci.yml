@@ -1,16 +1,33 @@
-name: Lua regression tests
+name: Validate and publish VanillaSmartLoot
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish the version on main after successful validation'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   regression:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      - name: Read and validate addon version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^## Version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' VanillaSmartLoot/VanillaSmartLoot.toc)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fq "label(\"VanillaSmartLoot $version\"," VanillaSmartLoot/VanillaSmartLoot.lua
+          grep -Fq "settings.version=\"$version\"" VanillaSmartLoot/VanillaSmartLoot.lua
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Syntax and simulated API tests
         working-directory: VanillaSmartLoot
@@ -18,3 +35,64 @@ jobs:
           luac5.4 -p VanillaSmartLoot.lua
           luac5.4 -p VendorData.lua
           lua5.4 ../tests/regression.lua
+  publish:
+    needs: regression
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_release))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: vsl-publish-${{ needs.regression.outputs.version }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Publish new tested version (never replace an existing release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.regression.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$VERSION"
+          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          git fetch --tags origin
+          toc=VanillaSmartLoot/VanillaSmartLoot.toc
+          actual=$(git show "HEAD:$toc" | sed -nE 's/^## Version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p')
+          [[ "$actual" == "$VERSION" ]]
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          awk -v tag="$tag" '/^## / { if (found) exit; if ($2 == tag) found=1; next } found { print }' CHANGELOG.md > "$dir/notes.md"
+          if ! grep -q '[^[:space:]]' "$dir/notes.md"; then
+            echo "::error::Missing changelog entry for $tag"
+            exit 1
+          fi
+          if gh release view "$tag" --json assets > "$dir/release.json"; then
+            git show-ref --verify --quiet "refs/tags/$tag" || { echo "::error::Release exists but tag is missing"; exit 1; }
+            tagged_version=$(git show "$tag:$toc" | sed -nE 's/^## Version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p')
+            [[ "$tagged_version" == "$VERSION" ]] || { echo "::error::Existing tag has incorrect addon version"; exit 1; }
+            [[ $(git rev-parse "$tag:VanillaSmartLoot") == $(git rev-parse HEAD:VanillaSmartLoot) ]] || { echo "::error::Addon changed without a version bump; published release is immutable"; exit 1; }
+            jq -e --arg name "VanillaSmartLoot-$tag.zip" 'any(.assets[]; .name == $name)' "$dir/release.json" >/dev/null || { echo "::error::Existing release is missing its install ZIP"; exit 1; }
+            echo "Release $tag already exists with the same addon tree; no publication."
+            exit 0
+          fi
+          tag_args=(--target "$GITHUB_SHA")
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            [[ $(git rev-parse "$tag^{commit}") == "$GITHUB_SHA" ]] || { echo "::error::Existing tag points to another commit; use historical recovery if intended"; exit 1; }
+            tag_args=(--verify-tag)
+          fi
+          zip="$dir/VanillaSmartLoot-$tag.zip"
+          git archive --format=zip --output="$zip" "$GITHUB_SHA" VanillaSmartLoot
+          unzip -t "$zip"
+          packaged=$(unzip -p "$zip" "$toc" | sed -nE 's/^## Version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p')
+          [[ "$packaged" == "$VERSION" ]] || { echo "::error::Packaged version mismatch"; exit 1; }
+          for file in VanillaSmartLoot.lua VendorData.lua LICENSE.txt README.txt; do
+            unzip -p "$zip" "VanillaSmartLoot/$file" | cmp - "VanillaSmartLoot/$file"
+          done
+          gh release create "$tag" "$zip" "${tag_args[@]}" --title "VanillaSmartLoot $tag" --notes-file "$dir/notes.md" --prerelease --latest=false
+          git fetch origin "refs/tags/$tag:refs/tags/$tag"
+          [[ $(git rev-parse "$tag^{commit}") == "$GITHUB_SHA" ]]
+          echo "Published $tag from tested commit $GITHUB_SHA"

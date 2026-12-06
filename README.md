@@ -34,7 +34,7 @@ cd VanillaSmartLoot
 lua5.4 ../tests/regression.lua
 ```
 
-GitHub Actions runs syntax checks and the regression suite on main. For releases, run the **Package releases** workflow manually, with `all` to publish historical tags or a specific version tag. New tags also trigger packaging when GitHub emits a tag push event. The ZIP contains the addon folder at its root. Historical versions are snapshots, not new compatibility guarantees.
+GitHub Actions validates each commit on main. A new version with a matching TOC, Lua version and changelog entry is automatically tagged and published as a pre-release after the tests pass. No local Git commands are required. Existing releases are never overwritten; bump the version for addon changes. The ZIP contains the addon folder at its root. Promote a pre-release to stable after live-client validation. For historical tags with missing releases only, use **Package historical releases** on main. See [RELEASING.md](RELEASING.md) for the full release policy.
 
 ## License and credits
 
