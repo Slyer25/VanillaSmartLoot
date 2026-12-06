@@ -2,11 +2,13 @@
 
 Reconstructed from the original versioned ZIP files and development notes. Live test status is distinguished from mocked API tests.
 
-## v0.5.2 — development / in-game UI verification pending
+## v0.5.2 — validated on Microbot (2026-12-06)
 - Compact status indicator: 14 UI units high, 9pt font, width fitted to the short status text (MAN, DRY, AUTO, PAUSE).
 - Detailed tooltip updates on status, cleanup mode, threshold, dry run and filter changes.
 - Preserve saved positions and settings, including 0.5.1 upgrade and 0.5.2 reload; dry run rearms as before.
-- All 91 simulated checks passed locally (82 previous + 9 new). No cleanup or protection logic changes.
+- All 91 simulated checks passed locally (82 previous + 9 new); GitHub CI succeeded.
+- Live-client checklist passed; screenshots confirm compact MAN, DRY and AUTO labels and detailed tooltip. PAUSE, drag/reload, settings preservation and absence of Lua errors confirmed by the user checklist.
+- No cleanup or protection logic changes.
 
 ## v0.5.1 — validated on Microbot (2026-12-05)
 - Add manual actual-stack value filter without changing automatic maximum-stack valuation.
