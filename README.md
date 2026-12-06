@@ -2,7 +2,7 @@
 
 Smart inventory management for the original World of Warcraft Vanilla 1.12.1 client (Interface 11200). Developed and tested with the Microbot server's native autoloot.
 
-**Current development version:** v0.5.2 (in-game UI verification pending). **Current validated version:** v0.5.1 (Microbot, 2026-12-05). **Previously validated baseline:** v0.4.3. See [CHANGELOG](CHANGELOG.md) for historical snapshots and test status.
+**Current validated version:** v0.5.2 (Microbot, 2026-12-06). **Previous validated version:** v0.5.1 (Microbot, 2026-12-05). **Previously validated baseline:** v0.4.3. See [CHANGELOG](CHANGELOG.md) for historical snapshots and test status.
 
 ## Installation
 
