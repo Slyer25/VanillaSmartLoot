@@ -33,6 +33,13 @@ jobs:
           for tag in "${tags[@]}"; do
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
             git show-ref --verify --quiet "refs/tags/$tag"
+            expected="${tag#v}"
+            actual=$(git show "$tag:VanillaSmartLoot/VanillaSmartLoot.toc" | sed -nE 's/^## Version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p')
+            if [[ "$actual" != "$expected" ]]; then
+              echo "::error::Version mismatch: tag $tag contains addon version $actual"
+              exit 1
+            fi
+            echo "Verified $tag -> $(git rev-parse "$tag^{commit}") (addon version $actual)"
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "Release already exists: $tag"
               continue
