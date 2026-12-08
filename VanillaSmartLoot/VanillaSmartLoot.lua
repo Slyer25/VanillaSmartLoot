@@ -51,6 +51,19 @@ end
 local scrollLabels={off="Off",max="Rank IV only",all="All ranks"}
 local lockboxes={}
 for _,id in ipairs({4632,4633,4634,4636,4637,4638,5758,5759,5760,16882,16883,16884,16885,6354,6355,13875,13918}) do lockboxes[id]=true end
+-- Vanilla spell reagents, including drops not consistently typed as Reagent.
+-- IDs are locale independent; protect all classes.
+local spellReagents={
+ [17030]=true, [17057]=true, [17058]=true, -- Shaman: Ankh, Shiny Fish Scales, Fish Oil
+ [17020]=true, [17031]=true, [17032]=true, -- Mage: Arcane Powder, teleport/portal runes
+ [17056]=true, -- Mage/Priest: Light Feather
+ [17028]=true, [17029]=true, -- Priest: Holy/Sacred Candle
+ [17021]=true, [17026]=true, -- Druid: Wild Berries, Wild Thornroot
+ [17034]=true, [17035]=true, [17036]=true, [17037]=true, [17038]=true, -- Rebirth seeds
+ [17033]=true, [21177]=true, -- Paladin: Symbol of Divinity/Kings
+ [5140]=true, [5530]=true, -- Rogue: Flash/Blinding Powder
+ [6265]=true, [5565]=true, [16583]=true, -- Warlock: Soul Shard, Infernal Stone, Demonic Figurine
+}
 local function decision(link,mode,actualCount)
  local id=itemID(link); if not id then return true,"unknown link" end
  local name,q,kind,sub,stack=itemInfo(id)
@@ -66,6 +79,7 @@ local function decision(link,mode,actualCount)
  end
  if kind=="Quest" or kind=="Key" then return true,"protected type" end
  if kind=="Recipe" and settings.recipes then return true,"protected recipe" end
+ if settings.reagents and (spellReagents[id] or kind=="Reagent" or kind=="Reagents") then return true,"protected spell reagent" end
  local rank=scrollRanks[id]
  if rank and (settings.scrolls=="all" or (settings.scrolls=="max" and rank==4)) then return true,"protected scroll" end
  if settings.lockboxes and lockboxes[id] then return true,"protected lockbox" end
@@ -307,7 +321,7 @@ end
 local function status()
  say("Mode: "..settings.mode.."; auto: "..tostring(settings.auto).."; threshold: "..money(settings.threshold).."; valuation: "..settings.valuation)
  say("Cleanup: "..settings.cleanup.."; dry run: "..tostring(settings.dryrun).."; scrolls: "..settings.scrolls.."; lockboxes: "..tostring(settings.lockboxes))
- say("Green protection: "..tostring(settings.green).."; Soulbound protection: "..tostring(settings.soulbound).."; Recipe protection: "..tostring(settings.recipes).."; Shift-only: "..tostring(settings.shift).."; Party/raid allowed: "..tostring(settings.allowgroup).."; /vsl opens settings.")
+ say("Green protection: "..tostring(settings.green).."; Soulbound protection: "..tostring(settings.soulbound).."; Recipe protection: "..tostring(settings.recipes).."; Reagent protection: "..tostring(settings.reagents).."; Shift-only: "..tostring(settings.shift).."; Party/raid allowed: "..tostring(settings.allowgroup).."; /vsl opens settings.")
 end
 local function cleanupStatus()
  if settings.cleanup=="manual" then return "MANUAL",0.8,0.8,0.8 end
@@ -341,7 +355,7 @@ local function makeGUI()
   local b=CreateFrame("CheckButton","VSLCheck"..key,parent,"UICheckButtonTemplate"); b:SetWidth(24); b:SetHeight(24); b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y); label(s,x+25,y-6,"GameFontHighlightSmall")
   b:SetScript("OnClick",function() settings[key]=truth(b:GetChecked()) and true or false; if key~="notify" and key~="debug" and key~="cleanupdebug" and key~="minimap" and key~="indicator" then cancelCleanup(); scan() else refresh() end end); checks[key]=b
  end
- label("VanillaSmartLoot 0.5.3",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
+ label("VanillaSmartLoot 0.5.4",20,-17,"GameFontNormalLarge"); button("Close",540,-12,70,function() panel:Hide() end)
  local tabs,tabButtons={},{}; local activeTab="Cleanup"; local selectTab
  for i,name in ipairs({"Cleanup","Filters","Lists","Advanced"}) do
   local key=name; tabButtons[key]=button(key,20+(i-1)*150,-42,145,function() selectTab(key) end)
@@ -395,8 +409,9 @@ local function makeGUI()
   cancelCleanup(); scan()
  end)
  check("lockboxes","Protect lockboxes",240,-177)
+  check("reagents","Protect spell reagents",420,-177)
  label("Bags, Hearthstone, whitelist and unreadable item metadata are protected.",24,-222,"GameFontHighlightSmall")
- label("Blacklist overrides other filters, including Soulbound, quests and keys.",24,-240,"GameFontHighlightSmall")
+ label("Blacklist overrides other filters, including reagents, quests and keys.",24,-240,"GameFontHighlightSmall")
  label("Density: best full stack of cloth or resulting bandages.",24,-270,"GameFontHighlightSmall")
  label("Yield: best revenue from one stack of cloth. Raw: vendor price only.",24,-288,"GameFontHighlightSmall")
  parent=tabs.Lists
@@ -520,20 +535,21 @@ f:SetScript("OnUpdate",function() cleanupTick() end)
 f:SetScript("OnEvent",function()
  if event=="PLAYER_LOGIN" then
   VSLSettings=VSLSettings or {}; settings=VSLSettings; settings.mode=settings.mode or "off"; settings.threshold=settings.threshold or 5000; settings.keep=settings.keep or {}
-  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" and settings.version~="0.5.1" and settings.version~="0.5.2" and settings.version~="0.5.3" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
-  if settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" and settings.version~="0.5.1" and settings.version~="0.5.2" and settings.version~="0.5.3" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
-  local priorVersion=settings.version; settings.version="0.5.3"
+  if settings.version~="0.3.0" and settings.version~="0.3.1" and settings.version~="0.3.2" and settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" and settings.version~="0.5.1" and settings.version~="0.5.2" and settings.version~="0.5.3" and settings.version~="0.5.4" then settings.auto=false; settings.valuation="density"; settings.green=false; settings.blue=true; settings.epic=true; settings.shift=false end
+  if settings.version~="0.4.0" and settings.version~="0.4.1" and settings.version~="0.4.2" and settings.version~="0.4.3" and settings.version~="0.5.0" and settings.version~="0.5.1" and settings.version~="0.5.2" and settings.version~="0.5.3" and settings.version~="0.5.4" then settings.auto=false; settings.mode="off"; settings.cleanup="manual"; settings.dryrun=true end
+  local priorVersion=settings.version; settings.version="0.5.4"
   if not scrollLabels[settings.scrolls] then settings.scrolls="max" end
   if settings.lockboxes==nil then settings.lockboxes=false end
   manualActual=false
   settings.discard=settings.discard or {}
-  if priorVersion~="0.5.3" and next(settings.discard) then say("WARNING: Always discard now overrides generic protections. Review your blacklist before arming auto cleanup.") end
+  if priorVersion~="0.5.3" and priorVersion~="0.5.4" and next(settings.discard) then say("WARNING: Always discard now overrides generic protections. Review your blacklist before arming auto cleanup.") end
   if settings.cleanupdebug==nil then settings.cleanupdebug=settings.debug and true or false end
   if settings.notify==nil then settings.notify=true end
   if settings.minimap==nil then settings.minimap=true end
   if settings.indicator==nil then settings.indicator=true end
   if settings.soulbound==nil then settings.soulbound=true end
   if settings.recipes==nil then settings.recipes=true end
+  if settings.reagents==nil then settings.reagents=true end
   settings.cleanup=cleanupModes[settings.cleanup] and settings.cleanup or "manual"
   -- Re-arm explicitly after every login/reload to avoid unattended deletion.
   settings.dryrun=true
@@ -564,7 +580,7 @@ SlashCmdList["VANILLASMARTLOOT"]=function(msg)
  local a,b,cmd,rest=string.find(msg or "","^%s*(%S+)%s*(.-)%s*$"); cmd=cmd and string.lower(cmd) or ""; rest=rest or ""
  if cmd=="" or cmd=="gui" then showGUI(); return
  elseif cmd=="cloth" or cmd=="value" or cmd=="off" then settings.mode=cmd
- elseif (cmd=="auto" or cmd=="clothkeep" or cmd=="green" or cmd=="blue" or cmd=="epic" or cmd=="soulbound" or cmd=="recipes" or cmd=="lockboxes" or cmd=="shift" or cmd=="allowgroup" or cmd=="debug" or cmd=="cleanupdebug" or cmd=="notify" or cmd=="minimap" or cmd=="indicator") and (rest=="on" or rest=="off") then settings[cmd]=(rest=="on")
+ elseif (cmd=="auto" or cmd=="clothkeep" or cmd=="green" or cmd=="blue" or cmd=="epic" or cmd=="soulbound" or cmd=="recipes" or cmd=="reagents" or cmd=="lockboxes" or cmd=="shift" or cmd=="allowgroup" or cmd=="debug" or cmd=="cleanupdebug" or cmd=="notify" or cmd=="minimap" or cmd=="indicator") and (rest=="on" or rest=="off") then settings[cmd]=(rest=="on")
  elseif cmd=="scrolls" and scrollLabels[rest] then settings.scrolls=rest
  elseif cmd=="valuation" and (rest=="raw" or rest=="yield" or rest=="density") then settings.valuation=rest
  elseif cmd=="bandages" and (rest=="on" or rest=="off") then settings.valuation=rest=="on" and "density" or "raw"
@@ -578,7 +594,7 @@ SlashCmdList["VANILLASMARTLOOT"]=function(msg)
  elseif cmd=="preview" then scan(true); return
  elseif cmd=="loot" then loot(true,true); return
  elseif cmd=="lootpreview" then loot(false,true); return
- else status(); say("/vsl [gui|off|value|cloth|auto on/off|shift on/off|allowgroup on/off|debug on/off|price N|valuation raw/yield/density|green on/off|soulbound on/off|recipes on/off|scrolls off/max/all|lockboxes on/off|actual on/off|preview|loot|lootpreview|cleanup manual/new/full/all|dryrun on/off|stop|keep ID|unkeep ID|discard ID|undiscard ID|cleanupdebug on/off|notify on/off|minimap on/off|indicator on/off]"); return end
+ else status(); say("/vsl [gui|off|value|cloth|auto on/off|shift on/off|allowgroup on/off|debug on/off|price N|valuation raw/yield/density|green on/off|soulbound on/off|recipes on/off|reagents on/off|scrolls off/max/all|lockboxes on/off|actual on/off|preview|loot|lootpreview|cleanup manual/new/full/all|dryrun on/off|stop|keep ID|unkeep ID|discard ID|undiscard ID|cleanupdebug on/off|notify on/off|minimap on/off|indicator on/off]"); return end
  if cmd=="debug" or cmd=="cleanupdebug" or cmd=="notify" or cmd=="minimap" or cmd=="indicator" then
   if refresh then refresh() end
  else cancelCleanup(); if panel and panel:IsShown() then scan() end end

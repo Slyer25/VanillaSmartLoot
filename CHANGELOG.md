@@ -2,6 +2,12 @@
 
 Reconstructed from the original versioned ZIP files and development notes. Live test status is distinguished from mocked API tests.
 
+## v0.5.4 — development / validation pending
+- Default-on spell reagent protection across classes, using Vanilla item IDs plus the Reagent item type; includes Ankh, Fish Oil and Shiny Fish Scales.
+- Add Protect spell reagents in Filters and /vsl reagents on/off; applies to every cleanup mode and selective loot.
+- Preserve settings and list priority: explicit Always discard still overrides reagent protection, while whitelist wins. Dry run rearms at login.
+- Add regression coverage for reagent IDs, item type fallback, manual and automatic cleanup, overrides and migration.
+
 ## v0.5.3 — development / validation pending
 - Always discard overrides generic protections and missing vendor prices, including quest beacons (8623) and Relic Coffer Keys (11078).
 - Whitelist, Hearthstone, containers and unreadable metadata remain protected. Existing scope, confirmation, dry run and final checks remain.

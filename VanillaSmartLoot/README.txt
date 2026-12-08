@@ -1,4 +1,4 @@
-VanillaSmartLoot 0.5.3 - WoW Vanilla 1.12.1
+VanillaSmartLoot 0.5.4 - WoW Vanilla 1.12.1
 Replace the VanillaSmartLoot folder under Interface/AddOns, restart WoW or /reload.
 /vsl opens the configuration panel. Existing threshold and whitelist are retained; see upgrade notes.
 On upgrading to 0.3 automatic loot is turned off. Green protection off, blue/epic on.
@@ -21,7 +21,7 @@ Any client delete confirmation must be handled manually. No automatic selling.
 Normally protect quest/key/container types, hearthstone, unknown/zero vendor values and whitelist. See 0.5.3 explicit discard exceptions below.
 Recipes are protected by default; toggle Protect recipes or /vsl recipes on/off.
 Other protections (rarity, soulbound, whitelist, unknown values) still apply.
-Old API cannot recognize every quest starter, useful reagent or custom item.
+Old API cannot recognize every quest starter or custom item. Known Vanilla spell reagents are protected by default.
 Use caution; whitelist valuable or useful items. Vendor data may differ from your server.
 Commands: /vsl value|cloth|off, /vsl auto on/off, /vsl shift on/off, /vsl price 50,
 /vsl valuation raw|yield|density, /vsl bandages on/off, /vsl clothkeep on/off,
@@ -132,3 +132,12 @@ Explicit discard candidates are sorted first. Unpriced stacks display N/A;
 known vendor totals exclude them and report their count separately.
 All cleanup modes, confirmations and final safety checks remain unchanged.
 Existing blacklist entries are retained; review them before arming auto cleanup.
+
+0.5.4 - Spell reagent protection
+Protect spell reagents (Filters) defaults to on, including Shaman Ankhs, Fish Oil,
+Shiny Fish Scales, and common Mage, Priest, Druid, Paladin, Rogue and Warlock spell
+reagents. Recognizes known Vanilla IDs and the Reagent item type, for all classes.
+/vsl reagents on/off toggles protection. All cleanup modes and selective loot use it;
+Always discard overrides this filter in value/cleanup mode, while Always keep wins.
+Custom server items not recognized by ID or type may still need the whitelist.
+Existing settings retained; auto dry run rearms on reload.
